@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import CustomUser
 
+
 # CustomUserSerializer
 class CustomUserSerializer(serializers.ModelSerializer):
     """
@@ -15,11 +16,13 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'first_name',
             'last_name',
             'email',
-            'password1',
-            'password2',
             'birthday',
             'gender',
             'status',
+            'is_active',
+            'is_staff',
+            'is_superuser',
+            'role',
             'profile_image_url',
             'profile_image_public_id',
             'language_preference',
@@ -33,11 +36,9 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'date_joined',
             'updated_at'
         ]
-        extra_kwargs = {
-            'password1': {'write_only': True},
-            'password2': {'write_only': True},
-            'creator_id': {'read_only': True},
-            'date_joined': {'read_only': True},
-            'updated_at': {'read_only': True}
-        }
         read_only_fields = ['id', 'creator_id', 'date_joined', 'updated_at']
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)

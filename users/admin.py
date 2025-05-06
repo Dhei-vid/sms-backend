@@ -12,8 +12,7 @@ class CustomUserAdmin(admin.ModelAdmin):
                 'classes': ('wide',),
                 'fields': (
                     'username',
-                    'password1',
-                    'password2',
+                    'password',
                     'first_name',
                     'last_name',
                     'email',

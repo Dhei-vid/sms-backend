@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.conf import settings  # To reference the AUTH_USER_MODEL for ForeignKey
+# import uuid
+from api.helpers import ULIDField
 
 
 # Create your models here.
@@ -31,6 +33,18 @@ class CustomUser(AbstractUser):
         ('dark', 'Dark'),
         # Add other themes if needed
     ]
+
+    # --- Fields ---
+    # id = models.UUIDField(
+    #     primary_key=True,
+    #     default=uuid.uuid4,
+    #     editable=False
+    # )
+
+    id = ULIDField(
+        primary_key=True,
+        editable=False
+    )
 
     # --- Additional Fields ---
     # birthday: Maps to DateField. Allow null and blank.
