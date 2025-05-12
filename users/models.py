@@ -119,6 +119,14 @@ class CustomUser(AbstractUser):
         related_name='created_users'  # Avoids clash with default user relations
     )
 
+    updated_by_id = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_users'  # Avoids clash with default user relations
+    )
+
     # updatedAt: DateTimeField that automatically updates on save.
     # `date_joined` from AbstractUser covers `createdAt`.
     updated_at = models.DateTimeField(auto_now=True)

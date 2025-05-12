@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     # Third-party apps
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     # Your apps
     'api',
     'users'
@@ -149,7 +150,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'users.CustomUser'  # Format: 'app_name.ModelName'
 
 AUTHENTICATION_BACKENDS = [
-    'users.backends.EmailBackend',
+    'api.backends.EmailBackend',
     'django.contrib.auth.backends.ModelBackend',
 ]
 
@@ -157,6 +158,7 @@ API_KEY = os.getenv('API_KEY')
 
 # Rest Framework settings
 REST_FRAMEWORK = {
+    'EXCEPTION_HANDLER': 'api.exception_handler.custom_exception_handler',
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     )
@@ -183,4 +185,8 @@ SIMPLE_JWT = {
 
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
     'TOKEN_TYPE_CLAIM': 'token_type',
+
+    # Customize error messages
+    'TOKEN_INVALID_MESSAGE': 'Token is invalid or expired',
+    'TOKEN_REQUIRED_MESSAGE': 'Authentication token is required',
 }

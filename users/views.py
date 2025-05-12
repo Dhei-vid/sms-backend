@@ -1,57 +1,17 @@
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.contrib.auth import authenticate, login
-from django.views.decorators.csrf import csrf_exempt
-from django.utils.decorators import method_decorator
-from .authentication import ApiKeyAuthentication
-from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from .serializers import LoginSerializer, CustomUserSerializer
+from .serializers import CustomUserSerializer
 from django.shortcuts import get_object_or_404
 from ulid import ULID
 from .models import CustomUser
+from api.helpers import ApiResponse
+from django.core.exceptions import ObjectDoesNotExist
 
 
 # Create your views here.
-@method_decorator(csrf_exempt, name='dispatch')
-class LoginView(APIView):
-    authentication_classes = [ApiKeyAuthentication]
-
-    def post(self, request):
-        serializer = LoginSerializer(data=request.data)
-        if serializer.is_valid():
-            email = serializer.validated_data['email']
-            password = serializer.validated_data['password']
-            user = authenticate(request, email=email, password=password)
-
-            if user:
-                login(request, user)
-                user_serializer = CustomUserSerializer(user)
-
-                # Generate token
-                refresh = RefreshToken.for_user(user)
-                access_token = str(refresh.access_token)
-
-                return Response({
-                    'status': True,
-                    'message': 'Login Successful',
-                    'data': {
-                        'access_token': access_token,
-                        'user': user_serializer.data
-                    }
-                })
-            return Response(
-                {
-                    'status': False,
-                    'error': 'Invalid credentials'
-                },
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
 class UsersView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
@@ -59,11 +19,65 @@ class UsersView(APIView):
     def get(self, request):
         users = CustomUser.objects.all()
         serializer = CustomUserSerializer(users, many=True)
-        return Response({
-            'status': True,
-            'message': 'Users Retrieved Successfully',
-            'data': serializer.data
-        }, status=status.HTTP_200_OK)
+        return ApiResponse.success(
+            data=serializer.data,
+            message='Users Retrieved Successfully'
+        )
+
+    # def post(self, request):
+    #     try:
+    #         # request.data.creator_id = request.user.id
+    #         # serializer = CustomUserSerializer(data=request.data)
+    #         data = request.data.copy()  # Make a mutable copy of the data
+    #         data['creator_id'] = request.user.id  # Set creator_id from logged-in user
+    #         data['password'] = "12345678"  # Set a default password
+    #         serializer = CustomUserSerializer(data=data)
+    #         if serializer.is_valid():
+    #             serializer.save()
+    #             return ApiResponse.success(
+    #                 data=serializer.data,
+    #                 message='User Created Successfully',
+    #                 http_status=status.HTTP_201_CREATED
+    #             )
+    #         return ApiResponse.error(http_data=serializer.errors)
+    #     except Exception as error:
+    #         return ApiResponse.error(
+    #             error=f'Error creating user: {str(error)}',
+    #             http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+    #         )
+
+    def post(self, request):
+        try:
+            data = request.data.copy()  # Make a mutable copy of the data
+            data['creator_id'] = request.user.id  # Set creator_id from logged-in user
+
+            # Remove password from data before serializer validation
+            default_password = "Benion@2024"
+
+            serializer = CustomUserSerializer(data=data)
+            if serializer.is_valid():
+                # Create user instance but don't save password yet
+                user = serializer.save()
+
+                # Set and hash password properly
+                user.set_password(default_password)
+                user.save()
+
+                # Add default password to response
+                response_data = serializer.data
+                response_data['default_password'] = default_password
+
+                return ApiResponse.success(
+                    data=response_data,
+                    message='User Created Successfully. Please change password on first login.',
+                    http_status=status.HTTP_201_CREATED
+                )
+            return ApiResponse.error(http_data=serializer.errors)
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error creating user: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class UserDetailView(APIView):
@@ -79,20 +93,96 @@ class UserDetailView(APIView):
     #         'data': serializer.data
     #     }, status=status.HTTP_200_OK)
 
+    # def get(self, request, user_id):
+    #     try:
+    #         # Validate ULID string format
+    #         print(user_id)
+    #         ulid_obj = ULID.from_str(user_id)
+    #         user = get_object_or_404(CustomUser, id=str(ulid_obj))
+    #         serializer = CustomUserSerializer(user)
+    #         return Response({
+    #             'status': True,
+    #             'message': 'User Retrieved Successfully',
+    #             'data': serializer.data
+    #         }, status=status.HTTP_200_OK)
+    #     except ValueError:
+    #         return Response({
+    #             'status': False,
+    #             'message': 'Invalid ULID format'
+    #         }, status=status.HTTP_400_BAD_REQUEST)
+
     def get(self, request, user_id):
         try:
-            # Validate ULID string format
-            print(user_id)
             ulid_obj = ULID.from_str(user_id)
-            user = get_object_or_404(CustomUser, id=str(ulid_obj))
+            user = CustomUser.objects.get(id=str(ulid_obj))
+            if not user:
+                return ApiResponse.error(
+                    error='User Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
             serializer = CustomUserSerializer(user)
-            return Response({
-                'status': True,
-                'message': 'User Retrieved Successfully',
-                'data': serializer.data
-            }, status=status.HTTP_200_OK)
-        except ValueError:
-            return Response({
-                'status': False,
-                'message': 'Invalid ULID format'
-            }, status=status.HTTP_400_BAD_REQUEST)
+            return ApiResponse.success(
+                data=serializer.data,
+                message='User Retrieved Successfully'
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='User Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error retrieving user: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def put(self, request, user_id):
+        try:
+            ulid_obj = ULID.from_str(user_id)
+            user = CustomUser.objects.get(id=str(ulid_obj))
+            data = request.data.copy()  # Make a mutable copy of the data
+            data['updated_by_id'] = request.user.id  # Set creator_id from logged-in user
+            serializer = CustomUserSerializer(user, data=data, partial=True)
+            # request.data.updated_by_id = request.user.id
+            # serializer = CustomUserSerializer(user, data=request.data, partial=True)
+            if serializer.is_valid():
+                serializer.save()
+                return ApiResponse.success(
+                    data=serializer.data,
+                    message='User Updated Successfully'
+                )
+            return ApiResponse.error(http_data=serializer.errors)
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='User Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error updating user: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def delete(self, request, user_id):
+        try:
+            ulid_obj = ULID.from_str(user_id)
+            user = CustomUser.objects.get(id=str(ulid_obj))
+            user.delete()
+            return ApiResponse.success(
+                message='User Deleted Successfully',
+                http_status=status.HTTP_204_NO_CONTENT
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='User Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error deleting user: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+
+

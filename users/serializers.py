@@ -12,6 +12,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'creator_id',
+            'updated_by_id',
             'username',
             'first_name',
             'last_name',
@@ -36,9 +37,22 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'date_joined',
             'updated_at'
         ]
-        read_only_fields = ['id', 'creator_id', 'date_joined', 'updated_at']
+        read_only_fields = ['id', 'date_joined', 'updated_at']
 
 
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(required=True)
+    new_password = serializers.CharField(required=True)
+    confirm_password = serializers.CharField(required=True)
+
+    def validate(self, data):
+        if data['new_password'] != data['confirm_password']:
+            raise serializers.ValidationError("New passwords must match")
+        if len(data['new_password']) < 8:
+            raise serializers.ValidationError("Password must be at least 8 characters long")
+        return data
