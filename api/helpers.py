@@ -2,6 +2,10 @@ from ulid import ULID
 from django.db import models
 from rest_framework.response import Response
 from rest_framework import status
+import random
+import string
+from django.core.mail import send_mail
+from django.conf import settings
 
 
 class ULIDField(models.CharField):
@@ -38,3 +42,29 @@ class ApiResponse:
             'error': error,
             'data': http_data
         }, status=http_status)
+
+
+class Utils:
+    @staticmethod
+    def generate_random_password(length=8):
+        characters = string.ascii_letters + string.digits + string.punctuation
+        return ''.join(random.choice(characters) for _ in range(length))
+
+    @staticmethod
+    def send_password_email(user, password, is_reset=False):
+        subject = 'Password Reset' if is_reset else 'Welcome to Our Platform'
+        message = f"""
+        {'Your password has been reset.' if is_reset else 'Welcome! Your account has been created.'}
+
+        Your {'new ' if is_reset else ''}password is: {password}
+
+        Please change this password after logging in.
+        """
+
+        return send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email],
+            fail_silently=False,
+        )

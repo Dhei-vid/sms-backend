@@ -33,6 +33,8 @@ SECRET_KEY = os.getenv('SECRET_KEY')
 DEBUG = True
 
 # CORS settings
+# Also ensure these are set
+CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
 ]
@@ -43,6 +45,18 @@ ALLOWED_HOSTS = [
     '127.0.0.1'
 ]
 
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+    'x-api-key',  # Added this header
+]
 
 # Application definition
 
@@ -202,3 +216,12 @@ SIMPLE_JWT = {
     'TOKEN_INVALID_MESSAGE': 'Token is invalid or expired',
     'TOKEN_REQUIRED_MESSAGE': 'Authentication token is required',
 }
+
+# Email settings
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST')  # Or your SMTP server
+EMAIL_PORT = os.getenv('EMAIL_PORT')
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS')
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')  # Use app password for Gmail
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL')

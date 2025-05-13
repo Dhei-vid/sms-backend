@@ -2,10 +2,9 @@ from rest_framework import serializers
 from .models import CustomUser
 
 
-# CustomUserSerializer
-class CustomUserSerializer(serializers.ModelSerializer):
+class UserBasicSerializer(serializers.ModelSerializer):
     """
-    Serializer for the CustomUser model.
+    Basic serializer for nested user representations
     """
     class Meta:
         model = CustomUser
@@ -40,6 +39,51 @@ class CustomUserSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'date_joined', 'updated_at']
 
 
+# CustomUserSerializer
+class CustomUserSerializer(serializers.ModelSerializer):
+    """
+    Main serializer with nested creator and updated_by details
+    """
+    creator = UserBasicSerializer(source='creator_id', read_only=True)
+    updated_by = UserBasicSerializer(source='updated_by_id', read_only=True)
+    """
+    Serializer for the CustomUser model.
+    """
+    class Meta:
+        model = CustomUser
+        fields = [
+            'id',
+            'creator_id',
+            'updated_by_id',
+            'username',
+            'first_name',
+            'last_name',
+            'email',
+            'birthday',
+            'gender',
+            'status',
+            'is_active',
+            'is_staff',
+            'is_superuser',
+            'role',
+            'profile_image_url',
+            'profile_image_public_id',
+            'language_preference',
+            'theme',
+            'api_usage',
+            'model_preferences',
+            'training_data',
+            'personalization_settings',
+            'two_factor_enabled',
+            'data_sharing_consent',
+            'creator',  # Nested creator object
+            'updated_by',  # Nested creator object
+            'date_joined',
+            'updated_at'
+        ]
+        read_only_fields = ['id', 'date_joined', 'updated_at']
+
+
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
@@ -56,3 +100,7 @@ class ChangePasswordSerializer(serializers.Serializer):
         if len(data['new_password']) < 8:
             raise serializers.ValidationError("Password must be at least 8 characters long")
         return data
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()

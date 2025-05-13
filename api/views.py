@@ -13,6 +13,13 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from django.contrib.auth import update_session_auth_hash
 from users.serializers import ChangePasswordSerializer
 from rest_framework_simplejwt.exceptions import TokenError
+from users.models import CustomUser
+from django.core.exceptions import ObjectDoesNotExist
+from rest_framework import status
+from .helpers import Utils
+from users.serializers import ForgotPasswordSerializer  # We'll create this next
+from rest_framework.permissions import AllowAny
+
 
 # Create your views here.
 @method_decorator(csrf_exempt, name='dispatch')
@@ -108,4 +115,43 @@ class ChangePasswordView(APIView):
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+
+@method_decorator(csrf_exempt, name='dispatch')
+class ForgotPasswordView(APIView):
+    authentication_classes = [ApiKeyAuthentication]
+    permission_classes = [AllowAny]  # Add this line
+
+    def post(self, request):
+        try:
+            serializer = ForgotPasswordSerializer(data=request.data)
+            if not serializer.is_valid():
+                return ApiResponse.error(http_data=serializer.errors)
+
+            email = serializer.validated_data['email']
+            try:
+                user = CustomUser.objects.get(email=email)
+            except ObjectDoesNotExist:
+                return ApiResponse.error(
+                    error='No user found with this email address',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            # Generate and set new password
+            new_password = Utils.generate_random_password()
+            user.set_password(new_password)
+            user.save()
+
+            # Send password reset email
+            Utils.send_password_email(user, new_password, is_reset=True)
+
+            return ApiResponse.success(
+                message='Password reset successful. Please check your email.',
+                http_status=status.HTTP_200_OK
+            )
+
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error resetting password: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 

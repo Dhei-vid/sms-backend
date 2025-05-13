@@ -3,12 +3,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from .serializers import CustomUserSerializer
+from .serializers import CustomUserSerializer, UserBasicSerializer
 from django.shortcuts import get_object_or_404
 from ulid import ULID
 from .models import CustomUser
 from api.helpers import ApiResponse
 from django.core.exceptions import ObjectDoesNotExist
+from api.helpers import Utils
 
 
 # Create your views here.
@@ -52,9 +53,12 @@ class UsersView(APIView):
             data['creator_id'] = request.user.id  # Set creator_id from logged-in user
 
             # Remove password from data before serializer validation
-            default_password = "Benion@2024"
+            # default_password = "Benion@2024"
 
-            serializer = CustomUserSerializer(data=data)
+            # Generate random password
+            default_password = Utils.generate_random_password()
+
+            serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
                 # Create user instance but don't save password yet
                 user = serializer.save()
@@ -62,6 +66,9 @@ class UsersView(APIView):
                 # Set and hash password properly
                 user.set_password(default_password)
                 user.save()
+
+                # Send welcome email with password
+                Utils.send_password_email(user, default_password)
 
                 # Add default password to response
                 response_data = serializer.data
@@ -142,7 +149,7 @@ class UserDetailView(APIView):
             user = CustomUser.objects.get(id=str(ulid_obj))
             data = request.data.copy()  # Make a mutable copy of the data
             data['updated_by_id'] = request.user.id  # Set creator_id from logged-in user
-            serializer = CustomUserSerializer(user, data=data, partial=True)
+            serializer = UserBasicSerializer(user, data=data, partial=True)
             # request.data.updated_by_id = request.user.id
             # serializer = CustomUserSerializer(user, data=request.data, partial=True)
             if serializer.is_valid():
