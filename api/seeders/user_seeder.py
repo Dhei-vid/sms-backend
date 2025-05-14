@@ -1,0 +1,62 @@
+from .base_seeder import Seeder
+from users.models import CustomUser
+from django.contrib.auth.hashers import make_password
+
+
+class UserSeeder(Seeder):
+    def run(self):
+        admin_email = 'admin@example.com'
+        # Admin user
+        if not CustomUser.objects.filter(email=admin_email).exists():
+            CustomUser.objects.create(
+                email=admin_email,
+                password=make_password('admin123'),
+                first_name='Admin',
+                last_name='User',
+                role='admin',
+                is_staff=True,
+                is_superuser=True
+            )
+            self.log_success(f'Admin ({admin_email}) user created successfully')
+        else:
+            self.log_warning(f'Admin ({admin_email}) user already exists')
+
+        # Regular users
+        test_users = [
+            {
+                'email': 'bernard.iorver28@gmail.com',
+                'password': make_password('password123'),
+                'first_name': 'Bernard',
+                'last_name': 'Iorver',
+                'role': 'admin',
+                'is_staff': True,
+                'is_superuser': True,
+                'username': 'benion',
+                'gender': 'male'
+            },
+            {
+                'email': 'john@example.com',
+                'password': make_password('password123'),
+                'first_name': 'John',
+                'last_name': 'Doe',
+                'role': 'user',
+                'username': 'johndoe',
+                'gender': 'male'
+            },
+            {
+                'email': 'jane@example.com',
+                'password': make_password('password123'),
+                'first_name': 'Jane',
+                'last_name': 'Smith',
+                'role': 'user',
+                'username': 'janesmith',
+                'gender': 'female'
+            }
+        ]
+
+        for user_data in test_users:
+            if not CustomUser.objects.filter(email=user_data['email']).exists():
+                CustomUser.objects.create(**user_data)
+                self.log_success(f"Created user: {user_data['email']}")
+            else:
+                self.log_warning(f"User already exists: {user_data['email']}")

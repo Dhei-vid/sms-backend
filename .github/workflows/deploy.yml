@@ -62,6 +62,17 @@ jobs:
         python manage.py migrate
         python manage.py collectstatic --noinput
 
+    - name: Run Database Seeders
+      env:
+        DJANGO_SECRET_KEY: ${{ secrets.BENION_DJANGO_SECRET_KEY }}
+        DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      run: |
+#        Run all seeders
+        python manage.py seed
+
+#        Run specific seeder (e.g., users)
+#        python manage.py seed --class users
+
     - name: Deploy to Render
       if: github.event_name == 'push'
       env:
