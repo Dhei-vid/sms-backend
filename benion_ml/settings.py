@@ -42,9 +42,9 @@ CORS_ALLOWED_ORIGINS = [
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
 ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    'https://benion-ml-api.onrender.com',
+    "benion-ml-api.onrender.com",
+    "localhost",
+    "127.0.0.1",
 ]
 
 CORS_ALLOW_HEADERS = [
