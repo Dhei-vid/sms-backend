@@ -25,9 +25,12 @@ jobs:
       run: |
         pip install -r requirements.txt
 
-#    - name: Run Tests
-#      run: |
-#        python manage.py test
+    - name: Run Tests
+      env:
+          DJANGO_SECRET_KEY: ${{ secrets.BENION_DJANGO_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.BENION_ML_DATABASE_URL }}
+      run: |
+          python manage.py test
 
   deploy:
     needs: test  # This ensures deployment only runs if tests pass
@@ -35,6 +38,9 @@ jobs:
 
     steps:
     - name: Trigger Deploy to Render
+      env:
+            RENDER_SERVICE_ID: ${{ secrets.BENION_ML_SERVICE_ID }}
+            RENDER_API_KEY: ${{ secrets.BENION_ML_ACTION_KEY }}
       run: |
         curl -X POST \
             -H "Accept: application/json" \
