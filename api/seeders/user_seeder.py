@@ -10,6 +10,7 @@ class UserSeeder(Seeder):
         if not CustomUser.objects.filter(email=admin_email).exists():
             CustomUser.objects.create(
                 email=admin_email,
+                username='admin',
                 password=make_password('admin123'),
                 first_name='Admin',
                 last_name='User',
