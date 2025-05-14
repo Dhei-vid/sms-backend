@@ -10,18 +10,52 @@ from .models import CustomUser
 from api.helpers import ApiResponse
 from django.core.exceptions import ObjectDoesNotExist
 from api.helpers import Utils
+from api.pagination import CustomPagination
+from rest_framework.generics import ListCreateAPIView
+from api.filters import QueryFilter
 
 
 # Create your views here.
-class UsersView(APIView):
+# class UsersView(APIView):
+#     authentication_classes = [JWTAuthentication]
+#     permission_classes = [IsAuthenticated]
+#
+#     def get(self, request):
+#         users = CustomUser.objects.all()
+#         serializer = CustomUserSerializer(users, many=True)
+#         return ApiResponse.success(
+#             data=serializer.data,
+#             message='Users Retrieved Successfully'
+#         )
+
+class UsersView(ListCreateAPIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
+    serializer_class = CustomUserSerializer
+    pagination_class = CustomPagination
 
-    def get(self, request):
-        users = CustomUser.objects.all()
-        serializer = CustomUserSerializer(users, many=True)
+    def get_queryset(self):
+        # return CustomUser.objects.all()
+        queryset = CustomUser.objects.all()
+        return QueryFilter.apply_filters(queryset, self.request.query_params)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+        if '_all' in request.query_params:
+            serializer = self.get_serializer(queryset, many=True)
+            return ApiResponse.success(
+                data={'data': serializer.data},
+                message='Users Retrieved Successfully'
+            )
+
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
         return ApiResponse.success(
-            data=serializer.data,
+            data={'data': serializer.data},
             message='Users Retrieved Successfully'
         )
 

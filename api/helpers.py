@@ -6,6 +6,10 @@ import random
 import string
 from django.core.mail import send_mail
 from django.conf import settings
+from django.template.loader import render_to_string
+from django.core.mail import send_mail
+from django.conf import settings
+from django.utils.html import strip_tags
 
 
 class ULIDField(models.CharField):
@@ -52,19 +56,41 @@ class Utils:
 
     @staticmethod
     def send_password_email(user, password, is_reset=False):
-        subject = 'Password Reset' if is_reset else 'Welcome to Our Platform'
-        message = f"""
-        {'Your password has been reset.' if is_reset else 'Welcome! Your account has been created.'}
+        # subject = 'Password Reset' if is_reset else 'Welcome to Our Platform'
+        # message = f"""
+        # {'Your password has been reset.' if is_reset else 'Welcome! Your account has been created.'}
+        #
+        # Your {'new ' if is_reset else ''}password is: {password}
+        #
+        # Please change this password after logging in.
+        # """
+        #
+        # return send_mail(
+        #     subject,
+        #     message,
+        #     settings.DEFAULT_FROM_EMAIL,
+        #     [user.email],
+        #     fail_silently=False,
+        # )
+        subject = 'Password Reset' if is_reset else 'Welcome to BenionML'
+        template_name = 'emails/password_reset.html' if is_reset else 'emails/welcome_password.html'
 
-        Your {'new ' if is_reset else ''}password is: {password}
+        # Render HTML email
+        html_message = render_to_string(
+            template_name,
+            {
+                'user': user,
+                'temporary_password': password,
+            }
+        )
 
-        Please change this password after logging in.
-        """
+        # Strip HTML for plain text version
+        plain_message = strip_tags(html_message)
 
-        return send_mail(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [user.email],
-            fail_silently=False,
+        send_mail(
+            subject=subject,
+            message=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            html_message=html_message
         )
