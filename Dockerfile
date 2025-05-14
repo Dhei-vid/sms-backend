@@ -4,17 +4,23 @@ FROM python:3.12.6-slim
 # Set the working directory
 WORKDIR /app
 
+# Install system dependencies for PostgreSQL
+RUN apt-get update && apt-get install -y \
+    libpq-dev \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy project files
 COPY . .
 
-# Install dependencies
+# Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Make the entrypoint script executable
-RUN chmod +x ./entrypoint.sh
+RUN chmod +x ./docker-entrypoint.sh
 
 # Run the entrypoint script
-ENTRYPOINT ["./entrypoint.sh"]
+ENTRYPOINT ["./docker-entrypoint.sh"]
 
 # Run the Django server (using gunicorn for production)
 CMD ["gunicorn", "benion_ml_api.wsgi:application", "--bind", "0.0.0.0:8000"]
