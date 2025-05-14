@@ -23,4 +23,4 @@ RUN chmod +x ./docker-entrypoint.sh
 ENTRYPOINT ["./docker-entrypoint.sh"]
 
 # Run the Django server (using gunicorn for production)
-CMD ["gunicorn", "benion_ml_api.wsgi:application", "--bind", "0.0.0.0:8000"]
+CMD ["gunicorn", "benion_ml.wsgi:application", "--bind", "0.0.0.0:8000"]
