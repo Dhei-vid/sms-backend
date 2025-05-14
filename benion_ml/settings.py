@@ -37,12 +37,14 @@ DEBUG = True
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
+    'https://benion-ml-api.onrender.com',
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
 ALLOWED_HOSTS = [
     'localhost',
-    '127.0.0.1'
+    '127.0.0.1',
+    'https://benion-ml-api.onrender.com',
 ]
 
 CORS_ALLOW_HEADERS = [
