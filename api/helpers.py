@@ -10,6 +10,8 @@ from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils.html import strip_tags
+import os
+from datetime import datetime
 
 
 class ULIDField(models.CharField):
@@ -79,7 +81,9 @@ class Utils:
         html_message = render_to_string(
             template_name,
             {
+                'year': datetime.now().year,
                 'user': user,
+                'app_name': os.getenv('APP_NAME'),
                 'temporary_password': password,
             }
         )
