@@ -18,9 +18,17 @@ VENV/
 db.sqlite3
 
 # Media and static files
-/media
-/staticfiles
-/static/
+#/media
+#/staticfiles
+#/static/
+
+# Static files - development
+/staticfiles/
+/media/
+
+# Keep Django admin static files
+!/static/admin/
+!/static/rest_framework/
 
 # Local settings
 local_settings.py
