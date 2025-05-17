@@ -76,7 +76,8 @@ INSTALLED_APPS = [
     'corsheaders',
     # Your apps
     'api',
-    'users'
+    'users',
+    'chats'
 ]
 
 MIDDLEWARE = [
