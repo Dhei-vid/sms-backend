@@ -17,13 +17,13 @@ chat_service = ChatService()
 class ChatView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
+    async def get(self, request):
         user = request.user
-        chats = Chat.objects.filter(participants=user).order_by('-updated_at')
+        chats = await Chat.objects.filter(participants=user).order_by('-updated_at')
         serializer = ChatSerializer(chats, many=True)
         return Response({
             'success': True,
-            'message': f'Found {chats.count()} chats',
+            'message': f'Found {len(chats)} chats',
             'data': serializer.data
         })
 
@@ -48,20 +48,20 @@ class ChatView(APIView):
         try:
             # Get or create chat
             if chat_id:
-                chat = Chat.objects.get(id=chat_id, participants=user)
+                chat = await Chat.objects.aget(id=chat_id, participants=user)
             else:
-                chat = Chat.objects.create(title=title)
-                chat.participants.add(user)
+                chat = await Chat.objects.acreate(title=title)
+                await chat.participants.aadd(user)
 
             # Get embedded context if needed
             embedded_context = None
             if use_embedded_data:
-                similar_docs = embedding_service.similarity_search(message)
-                if similar_docs:
-                    embedded_context = similar_docs[0]['content']
+                similar_docs = await embedding_service.similarity_search(message)
+                if similar_docs['success']:
+                    embedded_context = similar_docs['data'][0]['content']
 
             # Get chat history
-            history_messages = Message.objects.filter(chat=chat).order_by('created_at')
+            history_messages = await Message.objects.filter(chat=chat).order_by('created_at')
             history = [
                 {
                     'role': msg.role,
@@ -72,7 +72,7 @@ class ChatView(APIView):
             ]
 
             # Add user message to history
-            user_message = Message.objects.create(
+            user_message = await Message.objects.acreate(
                 chat=chat,
                 sender=user,
                 content=message,
@@ -89,19 +89,22 @@ class ChatView(APIView):
                 embedded_context=embedded_context
             )
 
+            if not ai_response['success']:
+                raise Exception(ai_response['message'])
+
             # Save AI response
-            ai_message = Message.objects.create(
+            ai_message = await Message.objects.acreate(
                 chat=chat,
-                sender=None,  # AI has no sender
-                content=ai_response['message'],
-                role=ai_response['role'],
-                model_type=ai_response['model_type']
+                sender=None,
+                content=ai_response['data']['message'],
+                role=ai_response['data']['role'],
+                model_type=ai_response['data']['model_type']
             )
 
             # Update chat title if it's the first message
-            if history_messages.count() == 0:
+            if await history_messages.acount() == 0:
                 chat.title = f"{title} - {timezone.now().strftime('%Y-%m-%d')}"
-                chat.save()
+                await chat.asave()
 
             # Prepare response
             serializer = ChatSerializer(chat)
