@@ -190,9 +190,10 @@ API_KEY = os.getenv('API_KEY')
 # Rest Framework settings
 REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'api.exception_handler.custom_exception_handler',
-    'DEFAULT_AUTHENTICATION_CLASSES': (
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'api.helpers.AsyncJWTAuthentication',
         'rest_framework_simplejwt.authentication.JWTAuthentication',
-    )
+    ]
 }
 
 # JWT settings
@@ -234,3 +235,5 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL')
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 STATICFILES_DIRS = [os.path.join(BASE_DIR, "static")]
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+APPEND_SLASH = False

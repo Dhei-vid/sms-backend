@@ -1,100 +1,146 @@
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain_community.document_loaders import TextLoader, JSONLoader
+from typing import Dict, List, Union
+import json
 import os
-from langchain.embeddings import HuggingFaceEmbeddings
-from langchain.vectorstores import FAISS
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain.document_loaders import TextLoader, JSONLoader
+import asyncio
+from asgiref.sync import sync_to_async
 from django.conf import settings
-import uuid
 
 
 class EmbeddingService:
     def __init__(self):
-        self.embedder = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/all-MiniLM-L6-v2",
-            model_kwargs={'device': 'cpu'},
-            encode_kwargs={'normalize_embeddings': True}
-        )
-        self.vector_store_path = os.path.join(settings.BASE_DIR, 'data', 'vector_store')
-        os.makedirs(self.vector_store_path, exist_ok=True)
-        self.similarity_threshold = 0.3
-        self.text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,
-            chunk_overlap=200
-        )
+        self._setup_folders()
+        self.embedder = HuggingFaceEmbeddings(model_name="BAAI/bge-small-en")
 
-    def process_file(self, file_path):
+    def _setup_folders(self) -> None:
+        """Initialize necessary folders for embeddings storage"""
+        self.base_folder = os.path.join(settings.BASE_DIR, 'data')
+        self.embedding_folder = os.path.join(self.base_folder, 'embeddings')
+        self.vector_store = os.path.join(self.base_folder, 'vector_store')
+
+        for folder in [self.base_folder, self.embedding_folder, self.vector_store]:
+            if not os.path.exists(folder):
+                os.makedirs(folder)
+
+    @sync_to_async
+    def _load_document(self, file_path: str) -> List:
+        """Load document based on file type"""
+        file_extension = os.path.splitext(file_path)[1].lower()
+
+        if file_extension == '.txt':
+            loader = TextLoader(file_path)
+            return loader.load()
+        elif file_extension == '.json':
+            loader = JSONLoader(
+                file_path=file_path,
+                jq_schema='.[]',
+                text_content=False
+            )
+            return loader.load()
+        else:
+            raise ValueError(f"Unsupported file type: {file_extension}")
+
+    @sync_to_async
+    def _create_and_save_embeddings(self, docs: List, embedding_path: str) -> None:
+        """Create and save FAISS embeddings"""
+        db = FAISS.from_documents(docs, self.embedder)
+        db.save_local(embedding_path)
+
+    async def process_file(self, file_path: str) -> Dict[str, Union[bool, str, Dict]]:
+        """Process a file and create embeddings"""
         try:
-            if file_path.endswith('.txt'):
-                loader = TextLoader(file_path)
-            elif file_path.endswith('.json'):
-                loader = JSONLoader(
-                    file_path=file_path,
-                    jq_schema='.',
-                    text_content=False
-                )
-            else:
-                return {
-                    'success': False,
-                    'message': 'Unsupported file type',
-                    'data': None
-                }
+            file_name = os.path.basename(file_path)
+            vector_path = os.path.join(self.vector_store, f"{file_name}.vector")
+            embedding_path = os.path.join(self.embedding_folder, f"{file_name}.json")
 
-            documents = loader.load()
-            docs = self.text_splitter.split_documents(documents)
-            store_name = f"{uuid.uuid4().hex}"
-            vector_store = FAISS.from_documents(docs, self.embedder)
-            save_path = os.path.join(self.vector_store_path, store_name)
-            vector_store.save_local(save_path)
+            # Load and process document
+            docs = await self._load_document(file_path)
+            await self._create_and_save_embeddings(docs, vector_path)
+
+            # Save metadata and content separately
+            embedding_data = {
+                'file_name': file_name,
+                'vector_path': vector_path,
+                'documents': [
+                    {
+                        'content': doc.page_content,
+                        'metadata': doc.metadata
+                    } for doc in docs
+                ]
+            }
+
+            await sync_to_async(self._save_json)(embedding_path, embedding_data)
 
             return {
                 'success': True,
                 'message': 'File processed successfully',
                 'data': {
-                    'store_name': store_name,
-                    'original_file': os.path.basename(file_path),
-                    'document_count': len(docs)
+                    'file_name': file_name,
+                    'embedding_path': embedding_path
                 }
             }
+
         except Exception as e:
             return {
                 'success': False,
-                'message': f'Error processing file {file_path}: {str(e)}',
+                'message': f'Error processing file: {str(e)}',
                 'data': None
             }
 
-    def similarity_search(self, query, k=3):
-        if not query.strip():
-            return {
-                'success': False,
-                'message': 'Query cannot be empty',
-                'data': None
-            }
+    @staticmethod
+    def _save_json(path: str, data: Dict) -> None:
+        """Save data to JSON file"""
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
 
+    @sync_to_async
+    def _perform_similarity_search(self, db: FAISS, query: str, k: int):
+        """Perform similarity search using FAISS"""
+        return db.similarity_search_with_score(query, k=k)
+
+    async def similarity_search(self, query: str, limit: int = 3) -> Dict[str, Union[bool, str, List]]:
+        """Perform similarity search across all embeddings"""
         try:
-            results = []
-            for store_name in os.listdir(self.vector_store_path):
-                try:
-                    store_path = os.path.join(self.vector_store_path, store_name)
-                    vector_store = FAISS.load_local(store_path, self.embedder)
-                    docs = vector_store.similarity_search_with_score(query, k=k)
+            if not os.listdir(self.vector_store):
+                return {
+                    'success': False,
+                    'message': 'No embeddings found',
+                    'data': None
+                }
 
-                    for doc, score in docs:
-                        if score >= self.similarity_threshold:
-                            results.append({
-                                'content': doc.page_content,
-                                'score': score,
-                                'source': store_name
-                            })
-                except Exception as e:
-                    print(f"Error loading vector store {store_name}: {str(e)}")
-                    continue
+            all_results = []
+            tasks = []
 
-            results.sort(key=lambda x: x['score'], reverse=True)
+            for filename in os.listdir(self.vector_store):
+                if filename.endswith('.vector'):
+                    db = FAISS.load_local(
+                        os.path.join(self.vector_store, filename),
+                        self.embedder
+                    )
+                    tasks.append(self._perform_similarity_search(db, query, limit))
+
+            search_results = await asyncio.gather(*tasks)
+
+            for results, filename in zip(search_results, os.listdir(self.vector_store)):
+                for doc, score in results:
+                    all_results.append({
+                        'content': doc.page_content,
+                        'metadata': doc.metadata,
+                        'score': float(score),
+                        'file': filename
+                    })
+
+            all_results.sort(key=lambda x: x['score'])
+            top_results = all_results[:limit]
+
             return {
                 'success': True,
-                'message': f'Found {len(results)} relevant documents',
-                'data': results[:k]
+                'message': f'Found {len(top_results)} similar documents',
+                'data': top_results
             }
+
         except Exception as e:
             return {
                 'success': False,

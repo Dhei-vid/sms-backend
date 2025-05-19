@@ -5,6 +5,7 @@ from django.conf import settings
 from rest_framework.exceptions import APIException
 from typing import List, Dict, Optional
 
+
 class ChatService:
     GEMINI_MODELS = ["gemini-pro", "gemini-1.5-flash"]
     GROQ_MODELS = ["llama3-8b-8192", "llama3-70b-8192", "mixtral-8x7b-32768"]

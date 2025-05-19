@@ -154,7 +154,7 @@ class UserDetailView(APIView):
 
     def get(self, request, user_id):
         try:
-            ulid_obj = ULID.from_str(user_id)
+            ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
             if not user:
                 return ApiResponse.error(
@@ -179,7 +179,7 @@ class UserDetailView(APIView):
 
     def put(self, request, user_id):
         try:
-            ulid_obj = ULID.from_str(user_id)
+            ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
             data = request.data.copy()  # Make a mutable copy of the data
             data['updated_by_id'] = request.user.id  # Set creator_id from logged-in user
@@ -206,7 +206,7 @@ class UserDetailView(APIView):
 
     def delete(self, request, user_id):
         try:
-            ulid_obj = ULID.from_str(user_id)
+            ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
             user.delete()
             return ApiResponse.success(

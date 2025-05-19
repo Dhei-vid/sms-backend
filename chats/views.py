@@ -1,5 +1,4 @@
 from rest_framework.views import APIView
-from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from .models import Chat, Message
@@ -9,6 +8,8 @@ from .services.chat_service import ChatService
 import os
 from django.conf import settings
 from django.utils import timezone
+from asgiref.sync import sync_to_async
+from api.helpers import ApiResponse  # AsyncJWTAuthentication
 
 embedding_service = EmbeddingService()
 chat_service = ChatService()
@@ -18,20 +19,28 @@ class ChatView(APIView):
     permission_classes = [IsAuthenticated]
 
     async def get(self, request):
-        user = request.user
-        chats = await Chat.objects.filter(participants=user).order_by('-updated_at')
-        serializer = ChatSerializer(chats, many=True)
-        return Response({
-            'success': True,
-            'message': f'Found {len(chats)} chats',
-            'data': serializer.data
-        })
+        try:
+            user = request.user
+            chats = await sync_to_async(list)(Chat.objects.filter(participants=user).order_by('-updated_at'))
+            serializer = ChatSerializer(chats, many=True)
+
+            return ApiResponse(
+                success=True,
+                message=f'Found {len(chats)} chats',
+                data=serializer.data
+            )
+        except Exception as e:
+            return ApiResponse(
+                success=False,
+                message=str(e),
+                data=None,
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     async def post(self, request):
         data = request.data
         user = request.user
 
-        # Extract parameters
         message = data.get('message')
         model_type = data.get('model_type', 'gemini-1.5-flash')
         use_embedded_data = data.get('use_embedded_data', False)
@@ -39,28 +48,26 @@ class ChatView(APIView):
         title = data.get('title', 'New Chat')
 
         if not message:
-            return Response({
-                'success': False,
-                'message': 'Message is required',
-                'data': None
-            }, status=status.HTTP_400_BAD_REQUEST)
+            return ApiResponse(
+                success=False,
+                message='Message is required',
+                data=None,
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         try:
-            # Get or create chat
             if chat_id:
                 chat = await Chat.objects.aget(id=chat_id, participants=user)
             else:
                 chat = await Chat.objects.acreate(title=title)
                 await chat.participants.aadd(user)
 
-            # Get embedded context if needed
             embedded_context = None
             if use_embedded_data:
                 similar_docs = await embedding_service.similarity_search(message)
                 if similar_docs['success']:
                     embedded_context = similar_docs['data'][0]['content']
 
-            # Get chat history
             history_messages = await Message.objects.filter(chat=chat).order_by('created_at')
             history = [
                 {
@@ -71,7 +78,6 @@ class ChatView(APIView):
                 for msg in history_messages
             ]
 
-            # Add user message to history
             user_message = await Message.objects.acreate(
                 chat=chat,
                 sender=user,
@@ -80,7 +86,6 @@ class ChatView(APIView):
                 model_type=model_type
             )
 
-            # Get AI response
             ai_response = await chat_service.send_chat(
                 message=message,
                 model_type=model_type,
@@ -92,7 +97,6 @@ class ChatView(APIView):
             if not ai_response['success']:
                 raise Exception(ai_response['message'])
 
-            # Save AI response
             ai_message = await Message.objects.acreate(
                 chat=chat,
                 sender=None,
@@ -101,25 +105,24 @@ class ChatView(APIView):
                 model_type=ai_response['data']['model_type']
             )
 
-            # Update chat title if it's the first message
             if await history_messages.acount() == 0:
                 chat.title = f"{title} - {timezone.now().strftime('%Y-%m-%d')}"
                 await chat.asave()
 
-            # Prepare response
             serializer = ChatSerializer(chat)
-            return Response({
-                'success': True,
-                'message': 'Chat processed successfully',
-                'data': serializer.data
-            })
+            return ApiResponse(
+                success=True,
+                message='Chat processed successfully',
+                data=serializer.data
+            )
 
         except Exception as e:
-            return Response({
-                'success': False,
-                'message': str(e),
-                'data': None
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return ApiResponse(
+                success=False,
+                message=str(e),
+                data=None,
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class ChatDetailView(APIView):
@@ -130,69 +133,97 @@ class ChatDetailView(APIView):
         try:
             chat = Chat.objects.get(id=chat_id, participants=user)
             serializer = ChatSerializer(chat)
-            return Response({
-                'success': True,
-                'message': 'Chat retrieved successfully',
-                'data': serializer.data
-            })
+            return ApiResponse(
+                success=True,
+                message='Chat retrieved successfully',
+                data=serializer.data
+            )
         except Chat.DoesNotExist:
-            return Response({
-                'success': False,
-                'message': 'Chat not found',
-                'data': None
-            }, status=status.HTTP_404_NOT_FOUND)
+            return ApiResponse(
+                success=False,
+                message='Chat not found',
+                data=None,
+                status=status.HTTP_404_NOT_FOUND
+            )
 
     def delete(self, request, chat_id):
         user = request.user
         try:
             chat = Chat.objects.get(id=chat_id, participants=user)
             chat.delete()
-            return Response({
-                'success': True,
-                'message': 'Chat deleted successfully',
-                'data': None
-            })
+            return ApiResponse(
+                success=True,
+                message='Chat deleted successfully',
+                data=None
+            )
         except Chat.DoesNotExist:
-            return Response({
-                'success': False,
-                'message': 'Chat not found',
-                'data': None
-            }, status=status.HTTP_404_NOT_FOUND)
+            return ApiResponse(
+                success=False,
+                message='Chat not found',
+                data=None,
+                status=status.HTTP_404_NOT_FOUND
+            )
 
 
 class EmbeddingView(APIView):
+    # authentication_classes = [AsyncJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
-    def post(self, request):
-        files = request.FILES.getlist('files')
+    async def post(self, request):
+        data_folder = os.path.join(settings.BASE_DIR, 'data')
+        file_names = request.data.get('files', [])
         results = []
 
-        if not files:
-            return Response({
-                'success': False,
-                'message': 'No files provided',
-                'data': None
-            }, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            if not os.path.exists(data_folder):
+                return await ApiResponse.error(
+                    error='Data folder not found',
+                    http_data=None,
+                    http_status=status.HTTP_404_NOT_FOUND,
+                    http_async=True
+                )
 
-        for file in files:
-            # Save the file temporarily
-            file_path = os.path.join(settings.MEDIA_ROOT, 'temp', file.name)
-            os.makedirs(os.path.dirname(file_path), exist_ok=True)
+            if file_names:
+                files_to_process = [
+                    f for f in os.listdir(data_folder)
+                    if f in file_names and os.path.isfile(os.path.join(data_folder, f))
+                ]
+                if not files_to_process:
+                    return await ApiResponse.error(
+                        error='No matching files found in data folder',
+                        http_data=None,
+                        http_status=status.HTTP_404_NOT_FOUND,
+                        http_async=True
+                    )
+            else:
+                files_to_process = [
+                    f for f in os.listdir(data_folder)
+                    if os.path.isfile(os.path.join(data_folder, f))
+                ]
+                if not files_to_process:
+                    return await ApiResponse.error(
+                        error='No files found in data folder',
+                        http_data=None,
+                        http_status=status.HTTP_404_NOT_FOUND,
+                        http_async=True
+                    )
 
-            with open(file_path, 'wb+') as destination:
-                for chunk in file.chunks():
-                    destination.write(chunk)
+            for file_name in files_to_process:
+                file_path = os.path.join(data_folder, file_name)
+                result = await embedding_service.process_file(file_path)
+                if result['success']:
+                    results.append(result['data'])
 
-            # Process the file
-            result = embedding_service.process_file(file_path)
-            if result:
-                results.append(result)
+            return await ApiResponse.success(
+                message=f'Processed {len(results)} files',
+                data=results,
+                http_async=True
+            )
 
-            # Clean up
-            os.remove(file_path)
+        except Exception as e:
+            return await ApiResponse.error(
+                error=str(e),
+                http_data=None,
+                http_async=True
+            )
 
-        return Response({
-            'success': True,
-            'message': f'Processed {len(results)} files',
-            'data': results
-        })
