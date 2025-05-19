@@ -14,6 +14,8 @@ class MessageSerializer(serializers.ModelSerializer):
         if obj.sender:
             return {
                 'id': obj.sender.id,
+                'first_name': obj.sender.first_name,
+                'last_name': obj.sender.last_name,
                 'username': obj.sender.username
             }
         return None
@@ -30,6 +32,8 @@ class ChatSerializer(serializers.ModelSerializer):
     def get_participants(self, obj):
         return [{
             'id': user.id,
+            'first_name': user.first_name,
+            'last_name': user.last_name,
             'username': user.username
         } for user in obj.participants.all()]
 

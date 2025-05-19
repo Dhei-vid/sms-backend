@@ -1,7 +1,5 @@
 from ulid import ULID
 from django.db import models
-from rest_framework.response import Response
-from rest_framework import status
 import random
 import string
 from django.template.loader import render_to_string
@@ -10,14 +8,15 @@ from django.conf import settings
 from django.utils.html import strip_tags
 import os
 from datetime import datetime
-from django.http import HttpResponse, JsonResponse
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework.authentication import BaseAuthentication
-from rest_framework_simplejwt.tokens import AccessToken
 from django.contrib.auth import get_user_model
-from asgiref.sync import sync_to_async
-from django.db.models import Q
 from rest_framework_simplejwt.settings import api_settings
+from functools import wraps
+import json
+from rest_framework import status
+from rest_framework.response import Response
+from django.http import JsonResponse, HttpResponse
+from asgiref.sync import sync_to_async
 
 
 class ULIDField(models.CharField):
@@ -37,42 +36,65 @@ class ULIDField(models.CharField):
 
 class ApiResponse:
     """
-    A utility class to standardize API responses.
+    Async-compatible response handler that returns dictionaries for async views
     """
 
     @staticmethod
-    def success(data=None, message="Successful", http_status=status.HTTP_200_OK, http_async=False):
-        response_data = {
-            'status': True,
-            'message': message,
-            'data': data
+    def _format_response(http_status: bool, message=None, data=None, error=None, status_code=None, pagination=None):
+        """Standardized response format"""
+        response = {
+            'status': http_status,
+            'status_code': status_code or (status.HTTP_200_OK if status else status.HTTP_400_BAD_REQUEST)
         }
+        if message is not None:
+            response['message'] = message
+        if data is not None:
+            response['data'] = data
+        if pagination is not None:
+            response['pagination'] = pagination
+        if error is not None:
+            response['error'] = error
+        return response
 
-        if http_async:
-            @sync_to_async
-            def create_response():
-                return Response(response_data, status=http_status)
+    @classmethod
+    async def async_success(cls, data=None, message="Successful", status_code=status.HTTP_200_OK, pagination=None):
+        """For async views - returns a dict"""
+        return cls._format_response(
+            http_status=True,
+            status_code=status_code,
+            message=message,
+            data=data,
+            pagination=pagination
+        )
 
-            return create_response()
-
-        return Response(response_data, status=http_status)
+    @classmethod
+    async def async_error(cls, error="Bad Request", status_code=status.HTTP_400_BAD_REQUEST, data=None):
+        """For async views - returns a dict"""
+        return cls._format_response(
+            http_status=False,
+            status_code=status_code,
+            error=error,
+            data=data,
+        )
 
     @staticmethod
-    def error(error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, http_data=None, http_async=False):
-        response_data = {
+    def success(data=None, message="Successful", http_status=status.HTTP_200_OK, pagination=None):
+        return Response({
+            'status': True,
+            'status_code': http_status,
+            'message': message,
+            'data': data,
+            'pagination': pagination
+        })
+
+    @staticmethod
+    def error(error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, http_data=None):
+        return Response( {
             'status': False,
+            'status_code': http_status,
             'error': error,
             'data': http_data
-        }
-
-        if http_async:
-            @sync_to_async
-            def create_response():
-                return Response(response_data, status=http_status)
-
-            return create_response()
-
-        return Response(response_data, status=http_status)
+        })
 
 
 class Utils:

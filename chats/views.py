@@ -19,24 +19,21 @@ chat_service = ChatService()
 class ChatView(APIView):
     permission_classes = [IsAuthenticated]
 
-    # async def get(self, request):
-    #     try:
-    #         user = request.user
-    #         chats = await sync_to_async(list)(Chat.objects.filter(participants=user).order_by('-updated_at'))
-    #         serializer = ChatSerializer(chats, many=True)
-    #
-    #         return ApiResponse(
-    #             success=True,
-    #             message=f'Found {len(chats)} chats',
-    #             data=serializer.data
-    #         )
-    #     except Exception as e:
-    #         return ApiResponse(
-    #             success=False,
-    #             message=str(e),
-    #             data=None,
-    #             status=status.HTTP_500_INTERNAL_SERVER_ERROR
-    #         )
+    def get(self, request):
+        try:
+            user = request.user
+            chats =  Chat.objects.filter(participants=user).order_by('-updated_at')
+            serializer = ChatSerializer(chats, many=True)
+
+            return ApiResponse.success(
+                message=f'Found {len(chats)} chats',
+                data=serializer.data
+            )
+        except Exception as e:
+            return ApiResponse.error(
+                error=str(e),
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def post(self, request):
         serializer = ChatRequestSerializer(data=request.data)
@@ -125,21 +122,21 @@ class ChatDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, chat_id):
+        print(f"Chat ID: {chat_id}")
         user = request.user
+        print(f"User: {user}")
+
         try:
             chat = Chat.objects.get(id=chat_id, participants=user)
             serializer = ChatSerializer(chat)
-            return ApiResponse(
-                success=True,
+            return ApiResponse.success(
                 message='Chat retrieved successfully',
                 data=serializer.data
             )
-        except Chat.DoesNotExist:
-            return ApiResponse(
-                success=False,
-                message='Chat not found',
-                data=None,
-                status=status.HTTP_404_NOT_FOUND
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Chat not found',
+                http_status=status.HTTP_404_NOT_FOUND
             )
 
     def delete(self, request, chat_id):
@@ -147,17 +144,13 @@ class ChatDetailView(APIView):
         try:
             chat = Chat.objects.get(id=chat_id, participants=user)
             chat.delete()
-            return ApiResponse(
-                success=True,
-                message='Chat deleted successfully',
-                data=None
+            return ApiResponse.success(
+                message='Chat deleted successfully'
             )
-        except Chat.DoesNotExist:
-            return ApiResponse(
-                success=False,
-                message='Chat not found',
-                data=None,
-                status=status.HTTP_404_NOT_FOUND
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Chat not found',
+                http_status=status.HTTP_404_NOT_FOUND
             )
 
 
@@ -222,4 +215,3 @@ class EmbeddingView(APIView):
                 http_data=None,
                 http_async=True
             )
-
