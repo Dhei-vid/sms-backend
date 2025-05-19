@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from .models import Chat, Message
-from .serializers import ChatSerializer, MessageSerializer
+from .serializers import ChatSerializer, MessageSerializer, ChatRequestSerializer
 from .services.embedding_service import EmbeddingService
 from .services.chat_service import ChatService
 import os
@@ -10,6 +10,7 @@ from django.conf import settings
 from django.utils import timezone
 from asgiref.sync import sync_to_async
 from api.helpers import ApiResponse  # AsyncJWTAuthentication
+from django.core.exceptions import ObjectDoesNotExist
 
 embedding_service = EmbeddingService()
 chat_service = ChatService()
@@ -18,111 +19,106 @@ chat_service = ChatService()
 class ChatView(APIView):
     permission_classes = [IsAuthenticated]
 
-    async def get(self, request):
-        try:
-            user = request.user
-            chats = await sync_to_async(list)(Chat.objects.filter(participants=user).order_by('-updated_at'))
-            serializer = ChatSerializer(chats, many=True)
+    # async def get(self, request):
+    #     try:
+    #         user = request.user
+    #         chats = await sync_to_async(list)(Chat.objects.filter(participants=user).order_by('-updated_at'))
+    #         serializer = ChatSerializer(chats, many=True)
+    #
+    #         return ApiResponse(
+    #             success=True,
+    #             message=f'Found {len(chats)} chats',
+    #             data=serializer.data
+    #         )
+    #     except Exception as e:
+    #         return ApiResponse(
+    #             success=False,
+    #             message=str(e),
+    #             data=None,
+    #             status=status.HTTP_500_INTERNAL_SERVER_ERROR
+    #         )
 
-            return ApiResponse(
-                success=True,
-                message=f'Found {len(chats)} chats',
-                data=serializer.data
-            )
-        except Exception as e:
-            return ApiResponse(
-                success=False,
-                message=str(e),
-                data=None,
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-    async def post(self, request):
-        data = request.data
+    def post(self, request):
+        serializer = ChatRequestSerializer(data=request.data)
         user = request.user
+        if serializer.is_valid():
+            data = serializer.validated_data
+            chat_id = data.get('id')
+            chat_title = data.get('title')
+            model_type = data.get('model_type')
+            use_embedded_data = data.get('use_embedded_data')
+            message = data['message']
+            save_chat = data.get('save_chat')
+            user_role = 'user'
 
-        message = data.get('message')
-        model_type = data.get('model_type', 'gemini-1.5-flash')
-        use_embedded_data = data.get('use_embedded_data', False)
-        chat_id = data.get('chat_id')
-        title = data.get('title', 'New Chat')
-
-        if not message:
-            return ApiResponse(
-                success=False,
-                message='Message is required',
-                data=None,
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        try:
             if chat_id:
-                chat = await Chat.objects.aget(id=chat_id, participants=user)
+                print("If Entered")
+                chat = Chat.objects.get(id=str(chat_id).upper(), participants=user)
             else:
-                chat = await Chat.objects.acreate(title=title)
-                await chat.participants.aadd(user)
+                chat = Chat.objects.create(title=chat_title)
+                chat.participants.add(user)
 
-            embedded_context = None
-            if use_embedded_data:
-                similar_docs = await embedding_service.similarity_search(message)
-                if similar_docs['success']:
-                    embedded_context = similar_docs['data'][0]['content']
+            try:
+                embedded_context = None
+                if use_embedded_data:
+                    similar_docs = embedding_service.similarity_search(message)
+                    if similar_docs['success']:
+                        embedded_context = similar_docs['data'][0]['content']
 
-            history_messages = await Message.objects.filter(chat=chat).order_by('created_at')
-            history = [
-                {
-                    'role': msg.role,
-                    'message': msg.content,
-                    'model_type': msg.model_type
-                }
-                for msg in history_messages
-            ]
+                history_messages = Message.objects.filter(chat=chat).order_by('created_at')
+                history = [
+                    {
+                        'role': user_role,
+                        'message': message,
+                        'model_type': model_type
+                    }
+                    for msg in history_messages
+                ]
 
-            user_message = await Message.objects.acreate(
-                chat=chat,
-                sender=user,
-                content=message,
-                role='user',
-                model_type=model_type
-            )
+                user_message = Message.objects.create(
+                    chat=chat,
+                    sender=user,
+                    content=message,
+                    role=user_role,
+                    model_type=model_type
+                )
 
-            ai_response = await chat_service.send_chat(
-                message=message,
-                model_type=model_type,
-                history=history,
-                use_embedded_data=use_embedded_data,
-                embedded_context=embedded_context
-            )
+                ai_response = chat_service.send_chat(
+                    message=message,
+                    model_type=model_type,
+                    history=history,
+                    use_embedded_data=use_embedded_data,
+                    embedded_context= embedded_context
+                )
 
-            if not ai_response['success']:
-                raise Exception(ai_response['message'])
+                if not ai_response['success']:
+                    raise Exception(ai_response['message'])
 
-            ai_message = await Message.objects.acreate(
-                chat=chat,
-                sender=None,
-                content=ai_response['data']['message'],
-                role=ai_response['data']['role'],
-                model_type=ai_response['data']['model_type']
-            )
+                ai_message = Message.objects.create(
+                    chat=chat,
+                    sender=None,
+                    content=ai_response['data']['message'],
+                    role=ai_response['data']['role'],
+                    model_type=ai_response['data']['model_type']
+                )
 
-            if await history_messages.acount() == 0:
-                chat.title = f"{title} - {timezone.now().strftime('%Y-%m-%d')}"
-                await chat.asave()
+                if history_messages.count() == 0:
+                    chat.title = f"{chat_title} - {timezone.now().strftime('%Y-%m-%d')}"
+                chat.messages = [ai_message, user_message, *history_messages]
+                chat.save()
 
-            serializer = ChatSerializer(chat)
-            return ApiResponse(
-                success=True,
-                message='Chat processed successfully',
-                data=serializer.data
-            )
+                serializer = ChatSerializer(chat)
+                return ApiResponse.success(
+                    message='Chat processed successfully',
+                    data=serializer.data
+                )
 
-        except Exception as e:
-            return ApiResponse(
-                success=False,
-                message=str(e),
-                data=None,
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+            except Exception as e:
+                return ApiResponse.error(
+                    error=str(e),
+                    http_data=None,
+                    http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
 
 
 class ChatDetailView(APIView):

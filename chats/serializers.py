@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Chat, Message
+from .services.chat_service import ChatService
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -31,3 +32,37 @@ class ChatSerializer(serializers.ModelSerializer):
             'id': user.id,
             'username': user.username
         } for user in obj.participants.all()]
+
+
+class ChatRequestSerializer(serializers.Serializer):
+    message = serializers.CharField(required=True)
+    title = serializers.CharField(required=False, allow_null=True)
+    id = serializers.CharField(required=False, allow_null=True)
+    attachments = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        default=list
+    )
+    content_type = serializers.CharField(
+        required=False,
+        default='text/plain'
+    )
+    model_type = serializers.ChoiceField(
+        choices=ChatService.CHAT_MODELS,
+        required=False,
+        default=ChatService.gemini_1_5_flash
+    )
+    use_embedded_data = serializers.BooleanField(
+        required=False,
+        default=False
+    )
+    save_chat = serializers.BooleanField(
+        required=False,
+        default=False
+    )
+
+    def validate_content_type(self, value):
+        allowed_types = ['text/plain', 'text/markdown', 'text/html']
+        if value not in allowed_types:
+            raise serializers.ValidationError(f"Content type must be one of: {', '.join(allowed_types)}")
+        return value

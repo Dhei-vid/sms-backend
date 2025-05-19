@@ -7,8 +7,18 @@ from typing import List, Dict, Optional
 
 
 class ChatService:
-    GEMINI_MODELS = ["gemini-pro", "gemini-1.5-flash"]
-    GROQ_MODELS = ["llama3-8b-8192", "llama3-70b-8192", "mixtral-8x7b-32768"]
+    gemini_pro = "gemini-1.5-pro"
+    gemini_1_5_flash = "gemini-1.5-flash"
+    llama3_8b_8192 = "llama3-8b-8192"
+    llama3_70b_8192 = "llama3-70b-8192"
+    mixtral_8x7b_32768 = "mixtral-8x7b-32768"
+    GEMINI_MODELS = [gemini_pro, gemini_1_5_flash]
+    GROQ_MODELS = [llama3_8b_8192, llama3_70b_8192, mixtral_8x7b_32768]
+
+    CHAT_MODELS = [
+        *GEMINI_MODELS,
+        *GROQ_MODELS
+    ]
 
     def __init__(self):
         self.gemini = ChatGoogleGenerativeAI if hasattr(settings, 'GEMINI_API_KEY') else None
