@@ -39,6 +39,7 @@ class ApiResponse:
     Async-compatible response handler that returns dictionaries for async views
     """
 
+
     @staticmethod
     def _format_response(http_status: bool, message=None, data=None, error=None, status_code=None, pagination=None):
         """Standardized response format"""
@@ -85,16 +86,16 @@ class ApiResponse:
             'message': message,
             'data': data,
             'pagination': pagination
-        })
+        }, status=http_status)
 
     @staticmethod
     def error(error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, http_data=None):
-        return Response( {
+        return Response({
             'status': False,
             'status_code': http_status,
             'error': error,
             'data': http_data
-        })
+        }, status=http_status)
 
 
 class Utils:

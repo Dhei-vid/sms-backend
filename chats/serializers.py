@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Chat, Message
 from .services.chat_service import ChatService
+from users.serializers import UserBasicSerializer
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -24,10 +25,12 @@ class MessageSerializer(serializers.ModelSerializer):
 class ChatSerializer(serializers.ModelSerializer):
     messages = MessageSerializer(many=True, read_only=True)
     participants = serializers.SerializerMethodField()
+    creator = UserBasicSerializer(read_only=True)
+    updated_by = UserBasicSerializer(read_only=True)
 
     class Meta:
         model = Chat
-        fields = ['id', 'title', 'participants', 'messages', 'created_at', 'updated_at']
+        fields = ['id',  'creator_id',  'updated_by_id',  'title', 'participants', 'messages',  'creator',  'updated_by',  'created_at',  'updated_at']
 
     def get_participants(self, obj):
         return [{

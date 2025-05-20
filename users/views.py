@@ -34,6 +34,12 @@ class UsersView(ListCreateAPIView):
     serializer_class = CustomUserSerializer
     pagination_class = CustomPagination
 
+    def perform_create(self, serializer):
+        serializer.save(
+            creator=self.request.user,
+            updated_by=self.request.user
+        )
+
     def get_queryset(self):
         # return CustomUser.objects.all()
         queryset = CustomUser.objects.all()
@@ -95,7 +101,9 @@ class UsersView(ListCreateAPIView):
             serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
                 # Create user instance but don't save password yet
-                user = serializer.save()
+                user = serializer.save(
+                    creator_id=request.user.id,  # Set creator directly here
+                )
 
                 # Set and hash password properly
                 user.set_password(default_password)
@@ -187,7 +195,7 @@ class UserDetailView(APIView):
             # request.data.updated_by_id = request.user.id
             # serializer = CustomUserSerializer(user, data=request.data, partial=True)
             if serializer.is_valid():
-                serializer.save()
+                serializer.save(updated_by_id=request.user.id)  # Set updated_by
                 return ApiResponse.success(
                     data=serializer.data,
                     message='User Updated Successfully'

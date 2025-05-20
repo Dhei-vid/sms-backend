@@ -1,11 +1,24 @@
 from django.db import models
 from api.helpers import ULIDField
 from users.models import CustomUser
+from django.conf import settings
 
 
 # Create your models here.
 class Chat(models.Model):
     id = ULIDField( primary_key=True, editable=False)
+    creator = models.ForeignKey(
+        'users.CustomUser',
+        on_delete=models.CASCADE,
+        related_name='created_chats',
+        null=True  # Add this
+    )
+    updated_by = models.ForeignKey(
+        'users.CustomUser',
+        on_delete=models.CASCADE,
+        related_name='updated_chats',
+        null=True  # Add this
+    )
     title = models.CharField(max_length=255)
     participants = models.ManyToManyField(CustomUser, related_name='chats')
     created_at = models.DateTimeField(auto_now_add=True)
