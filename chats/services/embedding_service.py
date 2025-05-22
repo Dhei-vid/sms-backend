@@ -43,10 +43,40 @@ class EmbeddingService:
             raise ValueError(f"Unsupported file type: {file_extension}")
 
     @sync_to_async
-    def _create_and_save_embeddings(self, docs: List, embedding_path: str) -> None:
+    def _create_and_save_embeddings(self, docs: List, vector_path: str) -> None:
         """Create and save FAISS embeddings"""
-        db = FAISS.from_documents(docs, self.embedder)
-        db.save_local(embedding_path)
+        try:
+            # Debug document content
+            # print(f"Number of documents: {len(docs)}")
+            # for doc in docs:
+            #     print(f"Document content: {doc.page_content[:100]}...")
+            #     print(f"Document metadata: {doc.metadata}")
+
+            # Create embeddings and FAISS database
+            texts = [doc.page_content for doc in docs]
+            embeddings = self.embedder.embed_documents(texts)
+            # print(f"Generated {len(embeddings)} embeddings")
+
+            # Create FAISS database
+            db = FAISS.from_texts(
+                texts=texts,
+                embedding=self.embedder,
+                metadatas=[doc.metadata for doc in docs]
+            )
+            # print(f"FAISS index created with {len(texts)} documents")
+
+            # Create directory if it doesn't exist
+            os.makedirs(os.path.dirname(vector_path), exist_ok=True)
+
+            # Save the vector store
+            db.save_local(folder_path=vector_path)
+            # print(f"Saved vectors to: {vector_path}")
+
+            return db
+
+        except Exception as e:
+            # print(f"Embedding error: {type(e).__name__} - {str(e)}")
+            raise Exception(f"Failed to create embeddings: {str(e)}")
 
     async def process_file(self, file_path: str) -> Dict[str, Union[bool, str, Dict]]:
         """Process a file and create embeddings"""
@@ -79,6 +109,68 @@ class EmbeddingService:
                 'data': {
                     'file_name': file_name,
                     'embedding_path': embedding_path
+                }
+            }
+
+        except Exception as e:
+            return {
+                'success': False,
+                'message': f'Error processing file: {str(e)}',
+                'data': None
+            }
+
+    async def process_file_path(self, file_path: str) -> Dict[str, Union[bool, str, Dict]]:
+        """Process a file and create embeddings"""
+        try:
+            if not os.path.exists(file_path):
+                return {
+                    'success': False,
+                    'message': f'File not found: {file_path}',
+                    'data': None
+                }
+
+            file_name = os.path.basename(file_path)
+            file_extension = os.path.splitext(file_path)[1].lower()
+            vector_path = os.path.join(self.vector_store, f"{file_name}.vector")
+            embedding_path = os.path.join(self.embedding_folder, f"{file_name}.json")
+
+            # Read file content based on file type
+            if file_extension == '.txt':
+                docs = await self._load_document(file_path)
+            elif file_extension == '.json':
+                docs = await self._load_document(file_path)
+            else:
+                return {
+                    'success': False,
+                    'message': f'Unsupported file type: {file_extension}',
+                    'data': None
+                }
+
+            # Create embeddings
+            await self._create_and_save_embeddings(docs, vector_path)
+
+            # Save metadata and embeddings
+            embedding_data = {
+                'file_name': file_name,
+                'vector_path': vector_path,
+                'document_count': len(docs),
+                'documents': [
+                    {
+                        'content': doc.page_content,
+                        'metadata': doc.metadata
+                    } for doc in docs
+                ]
+            }
+
+            await sync_to_async(self._save_json)(embedding_path, embedding_data)
+
+            return {
+                'success': True,
+                'message': f'Successfully created embeddings for {file_name}',
+                'data': {
+                    'file_name': file_name,
+                    'embedding_path': embedding_path,
+                    'document_count': len(docs)
                 }
             }
 

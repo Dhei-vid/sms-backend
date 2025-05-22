@@ -14,6 +14,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from rest_framework.generics import ListCreateAPIView
 from api.pagination import CustomPagination
 from ulid import ULID
+from adrf.views import APIView as AsyncAPIView
 
 embedding_service = EmbeddingService()
 chat_service = ChatService()
@@ -238,7 +239,7 @@ class ChatDetailView(APIView):
             )
 
 
-class EmbeddingView(APIView):
+class EmbeddingView(AsyncAPIView):
     # authentication_classes = [AsyncJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
@@ -249,11 +250,10 @@ class EmbeddingView(APIView):
 
         try:
             if not os.path.exists(data_folder):
-                return await ApiResponse.error(
+                return await ApiResponse.async_error(
                     error='Data folder not found',
-                    http_data=None,
-                    http_status=status.HTTP_404_NOT_FOUND,
-                    http_async=True
+                    data=None,
+                    http_status=status.HTTP_404_NOT_FOUND
                 )
 
             if file_names:
@@ -262,11 +262,10 @@ class EmbeddingView(APIView):
                     if f in file_names and os.path.isfile(os.path.join(data_folder, f))
                 ]
                 if not files_to_process:
-                    return await ApiResponse.error(
+                    return await ApiResponse.async_error(
                         error='No matching files found in data folder',
-                        http_data=None,
-                        http_status=status.HTTP_404_NOT_FOUND,
-                        http_async=True
+                        data=None,
+                        http_status=status.HTTP_404_NOT_FOUND
                     )
             else:
                 files_to_process = [
@@ -274,28 +273,25 @@ class EmbeddingView(APIView):
                     if os.path.isfile(os.path.join(data_folder, f))
                 ]
                 if not files_to_process:
-                    return await ApiResponse.error(
+                    return await ApiResponse.async_error(
                         error='No files found in data folder',
-                        http_data=None,
-                        http_status=status.HTTP_404_NOT_FOUND,
-                        http_async=True
+                        data=None,
+                        http_status=status.HTTP_404_NOT_FOUND
                     )
 
             for file_name in files_to_process:
                 file_path = os.path.join(data_folder, file_name)
-                result = await embedding_service.process_file(file_path)
+                result = await embedding_service.process_file_path(file_path)
                 if result['success']:
                     results.append(result['data'])
 
-            return await ApiResponse.success(
+            return await ApiResponse.async_success(
                 message=f'Processed {len(results)} files',
-                data=results,
-                http_async=True
+                data=results
             )
 
         except Exception as e:
-            return await ApiResponse.error(
+            return await ApiResponse.async_error(
                 error=str(e),
-                http_data=None,
-                http_async=True
+                data=None
             )

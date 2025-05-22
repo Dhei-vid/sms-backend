@@ -36,16 +36,15 @@ class ULIDField(models.CharField):
 
 class ApiResponse:
     """
-    Async-compatible response handler that returns dictionaries for async views
+    Async-compatible response handler that returns Response objects for async views
     """
-
 
     @staticmethod
     def _format_response(http_status: bool, message=None, data=None, error=None, status_code=None, pagination=None):
         """Standardized response format"""
         response = {
             'status': http_status,
-            'status_code': status_code or (status.HTTP_200_OK if status else status.HTTP_400_BAD_REQUEST)
+            'status_code': status_code or (status.HTTP_200_OK if http_status else status.HTTP_400_BAD_REQUEST)
         }
         if message is not None:
             response['message'] = message
@@ -58,44 +57,55 @@ class ApiResponse:
         return response
 
     @classmethod
-    async def async_success(cls, data=None, message="Successful", status_code=status.HTTP_200_OK, pagination=None):
-        """For async views - returns a dict"""
-        return cls._format_response(
+    async def async_success(cls, data=None, message="Successful", http_status=status.HTTP_200_OK, pagination=None):
+        """For async views - returns a Response"""
+        response_data = cls._format_response(
             http_status=True,
-            status_code=status_code,
+            status_code=http_status,
             message=message,
             data=data,
             pagination=pagination
         )
+        return Response(response_data, status=http_status)
 
     @classmethod
-    async def async_error(cls, error="Bad Request", status_code=status.HTTP_400_BAD_REQUEST, data=None):
-        """For async views - returns a dict"""
-        return cls._format_response(
+    async def async_error(cls, error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, data=None):
+        """For async views - returns a Response"""
+        response_data = cls._format_response(
             http_status=False,
-            status_code=status_code,
+            status_code=http_status,
             error=error,
             data=data,
         )
+        return Response(response_data, status=http_status)
 
     @staticmethod
     def success(data=None, message="Successful", http_status=status.HTTP_200_OK, pagination=None):
-        return Response({
-            'status': True,
-            'status_code': http_status,
-            'message': message,
-            'data': data,
-            'pagination': pagination
-        }, status=http_status)
+        request_status = True
+        response = {
+            'status': request_status,
+            'status_code': http_status or (status.HTTP_200_OK if status else status.HTTP_400_BAD_REQUEST)
+        }
+        if message is not None:
+            response['message'] = message
+        if data is not None:
+            response['data'] = data
+        if pagination is not None:
+            response['pagination'] = pagination
+        return Response(response, status=http_status)
 
     @staticmethod
     def error(error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, http_data=None):
-        return Response({
-            'status': False,
-            'status_code': http_status,
-            'error': error,
-            'data': http_data
-        }, status=http_status)
+        request_status = False
+        response = {
+            'status': request_status,
+            'status_code': http_status or (status.HTTP_200_OK if status else status.HTTP_400_BAD_REQUEST)
+        }
+        if http_data is not None:
+            response['data'] = http_data
+        if error is not None:
+            response['error'] = error
+        return Response(response, status=http_status)
 
 
 class Utils:
