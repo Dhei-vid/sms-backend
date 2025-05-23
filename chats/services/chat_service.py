@@ -2,6 +2,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from langchain.schema import HumanMessage, AIMessage, SystemMessage
 from django.conf import settings
+import os
 from rest_framework.exceptions import APIException
 from typing import List, Dict, Optional
 
@@ -21,8 +22,8 @@ class ChatService:
     ]
 
     def __init__(self):
-        self.gemini = ChatGoogleGenerativeAI if hasattr(settings, 'GEMINI_API_KEY') else None
-        self.groq = ChatGroq if hasattr(settings, 'GROQ_API_KEY') else None
+        self.gemini = ChatGoogleGenerativeAI if os.getenv('GEMINI_API_KEY') else None
+        self.groq = ChatGroq if os.getenv('GROQ_API_KEY') else None
 
     def format_history(self, history: List[Dict]) -> List:
         try:
@@ -66,10 +67,14 @@ class ChatService:
                 return formatted_history_response
 
             formatted_history = formatted_history_response['data']
+            print(f"Formatted history response: {formatted_history_response}")
+            print(f"Formatted history: {formatted_history}")
 
             if model_type in self.GEMINI_MODELS and self.gemini:
+                print(f"Using Gemini model: {model_type}")
                 model = self.gemini(model=model_type, temperature=0.7)
-                response = await model.agenerate([HumanMessage(content=message)])
+                response = await model.generate([HumanMessage(content=message)])
+                print(f"Response from Gemini model: {response}")
                 return {
                     'success': True,
                     'message': 'Chat processed successfully',
@@ -81,14 +86,28 @@ class ChatService:
                 }
 
             elif model_type in self.GROQ_MODELS and self.groq:
+                print(f"Using Groq model: {model_type}")
                 model = self.groq(model_name=model_type, temperature=0.7)
-                response = await model.agenerate([HumanMessage(content=message)])
+                messages = formatted_history + [HumanMessage(content=message)]
+                print(f"Messages for Groq model: {messages}")
+                response = await model.generate(messages)
+                print(f"Response from Groq model: {response}")
+                ai_message = response.generations[0][0]
+
+                # Check for the response structure and extract text
+                if isinstance(ai_message, tuple):
+                    ai_text = ai_message[0]  # Get first element of tuple
+                    print(f"AI message text is tuple: {ai_text}")
+                else:
+                    ai_text = ai_message.text if hasattr(ai_message, 'text') else str(ai_message)
+                    print(f"AI message text is not tuple: {ai_text}")
+
                 return {
                     'success': True,
                     'message': 'Chat processed successfully',
                     'data': {
                         'role': 'model',
-                        'message': response.generations[0][0].text,
+                        'message': ai_text,
                         'model_type': model_type
                     }
                 }
