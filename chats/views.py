@@ -15,6 +15,7 @@ from rest_framework.generics import ListCreateAPIView
 from api.pagination import CustomPagination
 from ulid import ULID
 from adrf.views import APIView as AsyncAPIView
+from users.models import CustomUser
 
 embedding_service = EmbeddingService()
 chat_service = ChatService()
@@ -175,6 +176,7 @@ class ChatPostView(AsyncAPIView):
             message = data['message']
             save_chat = data.get('save_chat')
             user_role = 'user'
+            ai_user = None
 
             try:
                 # Handle chat creation/retrieval
@@ -206,6 +208,22 @@ class ChatPostView(AsyncAPIView):
                 ]
                 print(f"History: {history}")
 
+                if model_type in chat_service.GEMINI_MODELS and chat_service.gemini:
+                    ai_user = await sync_to_async(CustomUser.objects.get)(username="gemini")
+                    print(f"Gemini User: {ai_user}")
+                elif model_type in chat_service.GROQ_MODELS and chat_service.groq:
+                    ai_user = await sync_to_async(CustomUser.objects.get)(username="groq")
+                    print(f"Groq User: {ai_user}")
+                else:
+                    print("No AI User Found for the specified model type")
+                    raise Exception("Model User Not Found")
+
+                # Check if AI user is in participants
+                is_participant = await sync_to_async(chat.participants.filter(id=ai_user.id).exists)()
+                if not is_participant:
+                    print(f"Adding AI user {ai_user.username} to chat participants")
+                    await sync_to_async(chat.participants.add)(ai_user)
+
                 # Create user message
                 user_message = await sync_to_async(Message.objects.create)(
                     chat=chat,
@@ -235,7 +253,7 @@ class ChatPostView(AsyncAPIView):
                 # Create AI message
                 ai_message = await sync_to_async(Message.objects.create)(
                     chat=chat,
-                    sender=None,
+                    sender=ai_user,
                     content=ai_response['data']['message'],
                     role=ai_response['data']['role'],
                     model_type=ai_response['data']['model_type']
@@ -246,13 +264,16 @@ class ChatPostView(AsyncAPIView):
                     chat.title = f"{chat_title} - {timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}"
                     await sync_to_async(chat.save)()
 
-                # Refresh chat data
+                # Refresh chat data using prefetch_related
                 chat = await sync_to_async(Chat.objects.prefetch_related('messages').get)(id=chat.id)
-                serializer = ChatSerializer(chat)
+                # Convert the chat to dict asynchronously
+                serializer = await sync_to_async(ChatSerializer)(chat)
+                # Get serialized data asynchronously
+                serializer_data = await sync_to_async(getattr)(serializer, 'data')
 
                 return await ApiResponse.async_success(
                     message='Chat processed successfully',
-                    data=serializer.data
+                    data=serializer_data
                 )
 
             except Exception as e:

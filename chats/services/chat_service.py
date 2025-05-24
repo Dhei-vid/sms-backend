@@ -67,14 +67,11 @@ class ChatService:
                 return formatted_history_response
 
             formatted_history = formatted_history_response['data']
-            print(f"Formatted history response: {formatted_history_response}")
-            print(f"Formatted history: {formatted_history}")
 
             if model_type in self.GEMINI_MODELS and self.gemini:
                 print(f"Using Gemini model: {model_type}")
                 model = self.gemini(model=model_type, temperature=0.7)
                 response = await model.generate([HumanMessage(content=message)])
-                print(f"Response from Gemini model: {response}")
                 return {
                     'success': True,
                     'message': 'Chat processed successfully',
@@ -90,17 +87,17 @@ class ChatService:
                 model = self.groq(model_name=model_type, temperature=0.7)
                 messages = formatted_history + [HumanMessage(content=message)]
                 print(f"Messages for Groq model: {messages}")
-                response = await model.generate(messages)
+                response = await model.agenerate([messages])  # Note: using agenerate with list of messages
                 print(f"Response from Groq model: {response}")
-                ai_message = response.generations[0][0]
 
-                # Check for the response structure and extract text
-                if isinstance(ai_message, tuple):
-                    ai_text = ai_message[0]  # Get first element of tuple
-                    print(f"AI message text is tuple: {ai_text}")
+                # Extract the message content from the response
+                generation = response.generations[0][0]
+                if isinstance(generation, tuple):
+                    # If it's a tuple, we'll take the first element that has text content
+                    ai_text = next((item.text for item in generation if hasattr(item, 'text')), str(generation[0]))
                 else:
-                    ai_text = ai_message.text if hasattr(ai_message, 'text') else str(ai_message)
-                    print(f"AI message text is not tuple: {ai_text}")
+                    # Otherwise try to get text attribute or string representation
+                    ai_text = getattr(generation, 'text', str(generation))
 
                 return {
                     'success': True,
