@@ -67,6 +67,14 @@ class ChatRequestSerializer(serializers.Serializer):
         required=False,
         default=False
     )
+    history = serializers.ListField(
+        child=serializers.DictField(
+            child=serializers.CharField(required=True)
+        ),
+        required=False,
+        default=list
+    )
+
 
     def validate_content_type(self, value):
         allowed_types = ['text/plain', 'text/markdown', 'text/html']

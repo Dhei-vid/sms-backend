@@ -16,6 +16,7 @@ from api.pagination import CustomPagination
 from ulid import ULID
 from adrf.views import APIView as AsyncAPIView
 from users.models import CustomUser
+import uuid
 
 embedding_service = EmbeddingService()
 chat_service = ChatService()
@@ -174,40 +175,44 @@ class ChatPostView(AsyncAPIView):
             model_type = data.get('model_type')
             use_embedded_data = data.get('use_embedded_data')
             message = data['message']
-            save_chat = data.get('save_chat')
+            save_chat = data.get('save_chat', False)
+            request_history = data.get('history', [])
             user_role = 'user'
             ai_user = None
 
             try:
-                # Handle chat creation/retrieval
-                if chat_id:
-                    chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), participants=user)
-                    print(f"Chat ID Found: {chat}")
+                # Handle chat and history based on save_chat flag
+                if save_chat:
+                    # Create or retrieve chat
+                    if chat_id:
+                        chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), participants=user)
+                        print(f"Chat ID Found: {chat}")
+                    else:
+                        chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id)
+                        await sync_to_async(chat.participants.add)(user)
+                        print(f"Chat ID Not Found: {chat}")
+
+                    # Get history from database
+                    history_messages = await sync_to_async(list)(
+                        Message.objects.filter(chat=chat).order_by('created_at'))
+                    print(f"History Messages: {history_messages}")
+                    history = [
+                        {
+                            'role': msg.role,
+                            'message': msg.content,
+                            'model_type': msg.model_type
+                        }
+                        for msg in history_messages
+                    ]
                 else:
-                    chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id)
-                    await sync_to_async(chat.participants.add)(user)
-                    print(f"Chat ID Not Found: {chat}")
+                    # Use history from request body
+                    history = request_history
+                    chat = None
+                    history_messages = []
 
-                # Handle embedded data
-                embedded_context = None
-                if use_embedded_data:
-                    similar_docs = await sync_to_async(embedding_service.similarity_search)(message)
-                    if similar_docs['success']:
-                        embedded_context = similar_docs['data'][0]['content']
-
-                # Get history messages
-                history_messages = await sync_to_async(list)(Message.objects.filter(chat=chat).order_by('created_at'))
-                print(f"History Messages: {history_messages}")
-                history = [
-                    {
-                        'role': msg.role,
-                        'message': msg.content,
-                        'model_type': msg.model_type
-                    }
-                    for msg in history_messages
-                ]
                 print(f"History: {history}")
 
+                # Get AI user
                 if model_type in chat_service.GEMINI_MODELS and chat_service.gemini:
                     ai_user = await sync_to_async(CustomUser.objects.get)(username="gemini")
                     print(f"Gemini User: {ai_user}")
@@ -218,62 +223,149 @@ class ChatPostView(AsyncAPIView):
                     print("No AI User Found for the specified model type")
                     raise Exception("Model User Not Found")
 
-                # Check if AI user is in participants
-                is_participant = await sync_to_async(chat.participants.filter(id=ai_user.id).exists)()
-                if not is_participant:
-                    print(f"Adding AI user {ai_user.username} to chat participants")
-                    await sync_to_async(chat.participants.add)(ai_user)
+                if save_chat and chat:
+                    # Add AI user to participants if saving
+                    is_participant = await sync_to_async(chat.participants.filter(id=ai_user.id).exists)()
+                    if not is_participant:
+                        print(f"Adding AI user {ai_user.username} to chat participants")
+                        await sync_to_async(chat.participants.add)(ai_user)
 
-                # Create user message
-                user_message = await sync_to_async(Message.objects.create)(
-                    chat=chat,
-                    sender=user,
-                    content=message,
-                    role=user_role,
-                    model_type=model_type
-                )
-                print(f"User message created: {user_message}")
-
-                # Handle chat service
-                async def call_chat_service():
-                    return await chat_service.send_chat(
-                        message=message,
-                        model_type=model_type,
-                        history=history,
-                        use_embedded_data=use_embedded_data,
-                        embedded_context=embedded_context
+                    # Create user message
+                    user_message = await sync_to_async(Message.objects.create)(
+                        chat=chat,
+                        sender=user,
+                        content=message,
+                        role=user_role,
+                        model_type=model_type
                     )
+                    print(f"User message created: {user_message}")
 
-                ai_response = await call_chat_service()
+                embedded_context = None
+                if use_embedded_data:
+                    similar_docs = await embedding_service.similarity_search(message)
+                    print(f"Similar Docs: {similar_docs}")
+                    if similar_docs['success']:
+                        embedded_context = similar_docs['data'][0]['content']
+
+                # Get AI response
+                ai_response = await chat_service.send_chat(
+                    message=message,
+                    model_type=model_type,
+                    history=history,
+                    use_embedded_data=use_embedded_data,
+                    embedded_context=embedded_context if 'embedded_context' in locals() else None
+                )
                 print(f"AI Response: {ai_response}")
 
                 if not ai_response['success']:
                     raise Exception(ai_response['message'])
 
-                # Create AI message
-                ai_message = await sync_to_async(Message.objects.create)(
-                    chat=chat,
-                    sender=ai_user,
-                    content=ai_response['data']['message'],
-                    role=ai_response['data']['role'],
-                    model_type=ai_response['data']['model_type']
-                )
-                print(f"AI message created: {ai_message}")
+                if save_chat and chat:
+                    # Save AI message if saving is enabled
+                    ai_message = await sync_to_async(Message.objects.create)(
+                        chat=chat,
+                        sender=ai_user,
+                        content=ai_response['data']['message'],
+                        role=ai_response['data']['role'],
+                        model_type=ai_response['data']['model_type']
+                    )
+                    print(f"AI message created: {ai_message}")
 
-                if not history_messages:
-                    chat.title = f"{chat_title} - {timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}"
-                    await sync_to_async(chat.save)()
+                    # Update chat title if needed
+                    if not history_messages:
+                        chat.title = f"{chat_title} - {timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}"
+                        await sync_to_async(chat.save)()
 
-                # Refresh chat data using prefetch_related
-                chat = await sync_to_async(Chat.objects.prefetch_related('messages').get)(id=chat.id)
-                # Convert the chat to dict asynchronously
-                serializer = await sync_to_async(ChatSerializer)(chat)
-                # Get serialized data asynchronously
-                serializer_data = await sync_to_async(getattr)(serializer, 'data')
+                    # Return full chat data
+                    chat = await sync_to_async(Chat.objects.prefetch_related('messages').get)(id=chat.id)
+                    serializer = await sync_to_async(ChatSerializer)(chat)
+                    serializer_data = await sync_to_async(getattr)(serializer, 'data')
+                    return_data = serializer_data
+                else:
+                    # Return just the AI response if not saving
+                    simulate_real_chat = {
+                        'id': chat_id if chat else str(uuid.uuid4()),
+                        'creator_id': user.id,
+                        'updated_by_id': None,
+                        'title': chat_title,
+                        'participants': [
+                            {
+                                'id': user.id,
+                                'first_name': user.first_name,
+                                'last_name': user.last_name,
+                                'username': user.username
+                            },
+                            {
+                                'id': ai_user.id,
+                                'first_name': ai_user.first_name,
+                                'last_name': ai_user.last_name,
+                                'username': ai_user.username
+                            }
+                        ],
+                        'messages': [
+                            {
+                                'id': str(uuid.uuid4()),
+                                'content': msg['message'],
+                                'content_type': 'text/plain',
+                                'role': msg['role'],
+                                'model_type': msg['model_type'],
+                                'sender': {
+                                    'id': user.id if msg['role'] == 'user' else ai_user.id,
+                                    'first_name': user.first_name if msg[
+                                                                         'role'] == 'user' else ai_user.first_name,
+                                    'last_name': user.last_name if msg[
+                                                                       'role'] == 'user' else ai_user.last_name,
+                                    'username': user.username if msg['role'] == 'user' else ai_user.username
+                                },
+                                'created_at': timezone.now()
+                            }
+                            for msg in history
+                        ] + [
+                            {
+                                'id': str(uuid.uuid4()),
+                                'content': message,
+                                'content_type': 'text/plain',
+                                'role': user_role,
+                                'model_type': model_type,
+                                'sender': {
+                                    'id': user.id,
+                                    'first_name': user.first_name,
+                                    'last_name': user.last_name,
+                                    'username': user.username
+                                },
+                                'created_at': timezone.now()
+                            },
+                            {
+                                'id': str(uuid.uuid4()),
+                                'content': ai_response['data']['message'],
+                                'content_type': ai_response['data'].get('content_type', 'text/plain'),
+                                'role': ai_response['data']['role'],
+                                'model_type': ai_response['data']['model_type'],
+                                'sender': {
+                                    'id': ai_user.id,
+                                    'first_name': ai_user.first_name,
+                                    'last_name': ai_user.last_name,
+                                    'username': ai_user.username
+                                },
+                                'created_at': timezone.now()
+                            }
+                        ],
+                        'creator': {
+                            'id': user.id,
+                            'first_name': user.first_name,
+                            'last_name': user.last_name,
+                            'username': user.username
+                        },
+                        'updated_by': None,
+                        'created_at': timezone.now(),
+                        'updated_at': timezone.now()
+                    }
+
+                    return_data = simulate_real_chat  # Return the dictionary directly
 
                 return await ApiResponse.async_success(
                     message='Chat processed successfully',
-                    data=serializer_data
+                    data=return_data
                 )
 
             except Exception as e:
