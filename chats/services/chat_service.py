@@ -71,7 +71,7 @@ class ChatService:
             if model_type in self.GEMINI_MODELS and self.gemini:
                 print(f"Using Gemini model: {model_type}")
                 model = self.gemini(model=model_type, temperature=0.7)
-                response = await model.generate([HumanMessage(content=message)])
+                response = await model.agenerate([HumanMessage(content=message)])
                 return {
                     'success': True,
                     'message': 'Chat processed successfully',

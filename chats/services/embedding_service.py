@@ -1,3 +1,6 @@
+import chromadb
+from chromadb.config import Settings
+from sentence_transformers import SentenceTransformer
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_community.document_loaders import TextLoader, JSONLoader
@@ -11,8 +14,22 @@ from django.conf import settings
 
 class EmbeddingService:
     def __init__(self):
+        # Initialize ChromaDB client with correct settings
+        self.client = chromadb.PersistentClient(
+            path=".chromadb",
+            settings=chromadb.Settings(
+                anonymized_telemetry=False,
+                is_persistent=True
+            )
+        )
+        self.collection = self.client.get_or_create_collection(
+            name="embedded_data",
+            metadata={"hnsw:space": "cosine"}
+        )
+        self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
         self._setup_folders()
         self.embedder = HuggingFaceEmbeddings(model_name="BAAI/bge-small-en")
+        self._load_embeddings_to_chroma()
 
     def _setup_folders(self) -> None:
         """Initialize necessary folders for embeddings storage"""
@@ -23,6 +40,26 @@ class EmbeddingService:
         for folder in [self.base_folder, self.embedding_folder, self.vector_store]:
             if not os.path.exists(folder):
                 os.makedirs(folder)
+
+    def _load_embeddings_to_chroma(self):
+        embedding_files = os.listdir(self.embedding_folder)
+        for file in embedding_files:
+            file_path = os.path.join(self.embedding_folder, file)
+            with open(file_path) as f:
+                data = json.load(f)
+                documents = [doc['content'] for doc in data['documents']]
+                metadatas = [doc['metadata'] for doc in data['documents']]
+                embeddings = self.embedding_model.encode(documents).tolist()
+
+                # Generate unique IDs for documents
+                ids = [str(i) for i in range(len(documents))]
+
+                self.collection.add(
+                    ids=ids,
+                    documents=documents,
+                    metadatas=metadatas,
+                    embeddings=embeddings
+                )
 
     @sync_to_async
     def _load_document(self, file_path: str) -> List:
@@ -192,50 +229,52 @@ class EmbeddingService:
         """Perform similarity search using FAISS"""
         return db.similarity_search_with_score(query, k=k)
 
-    async def similarity_search(self, query: str, limit: int = 3) -> Dict[str, Union[bool, str, List]]:
-        """Perform similarity search across all embeddings"""
+    async def similarity_search(self, query, n_results=1):
         try:
-            if not os.listdir(self.vector_store):
+            # Get embeddings for the query
+            query_embedding = self.embedding_model.encode(query).tolist()
+            print(f"Query embedding: {query_embedding}")
+
+            # Search the collection
+            results = self.collection.query(
+                query_embeddings=[query_embedding],
+                n_results=n_results
+            )
+            print(f"Results: {results}")
+
+            # Check if results exist and have documents
+            if not results or not results.get('documents') or len(results['documents']) == 0:
+                print("No similar documents found")
                 return {
-                    'success': False,
-                    'message': 'No embeddings found',
-                    'data': None
+                    'success': True,  # Changed to True since this is a valid empty result
+                    'message': 'No similar documents found',
+                    'data': []  # Return empty list instead of None
                 }
 
-            all_results = []
-            tasks = []
-
-            for filename in os.listdir(self.vector_store):
-                if filename.endswith('.vector'):
-                    db = FAISS.load_local(
-                        os.path.join(self.vector_store, filename),
-                        self.embedder
-                    )
-                    tasks.append(self._perform_similarity_search(db, query, limit))
-
-            search_results = await asyncio.gather(*tasks)
-
-            for results, filename in zip(search_results, os.listdir(self.vector_store)):
-                for doc, score in results:
-                    all_results.append({
-                        'content': doc.page_content,
-                        'metadata': doc.metadata,
-                        'score': float(score),
-                        'file': filename
+            # Safely get the first list of documents
+            documents = []
+            if results['documents'] and len(results['documents']) > 0:
+                for doc, metadata, distance in zip(
+                        results['documents'][0],
+                        results['metadatas'][0],
+                        results['distances'][0]
+                ):
+                    documents.append({
+                        'content': doc,
+                        'metadata': metadata,
+                        'similarity': 1 - distance
                     })
-
-            all_results.sort(key=lambda x: x['score'])
-            top_results = all_results[:limit]
+            print(f"Documents: {documents}")
 
             return {
                 'success': True,
-                'message': f'Found {len(top_results)} similar documents',
-                'data': top_results
+                'message': 'Search completed successfully',
+                'data': documents
             }
 
         except Exception as e:
             return {
                 'success': False,
                 'message': f'Error in similarity search: {str(e)}',
-                'data': None
+                'data': []  # Return empty list instead of None
             }

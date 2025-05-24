@@ -240,12 +240,16 @@ class ChatPostView(AsyncAPIView):
                     )
                     print(f"User message created: {user_message}")
 
+                # Inside ChatPostView.post method
                 embedded_context = None
                 if use_embedded_data:
                     similar_docs = await embedding_service.similarity_search(message)
                     print(f"Similar Docs: {similar_docs}")
-                    if similar_docs['success']:
+                    if similar_docs['success'] and similar_docs['data'] and len(similar_docs['data']) > 0:
                         embedded_context = similar_docs['data'][0]['content']
+                    else:
+                        # Handle empty results gracefully
+                        embedded_context = None
 
                 # Get AI response
                 ai_response = await chat_service.send_chat(
@@ -302,53 +306,55 @@ class ChatPostView(AsyncAPIView):
                                 'username': ai_user.username
                             }
                         ],
+                        # In your simulate_real_chat dictionary, modify the messages list comprehension:
                         'messages': [
+                            # Rest of history messages
                             {
                                 'id': str(uuid.uuid4()),
-                                'content': msg['message'],
+                                'content': msg.get('message'),
                                 'content_type': 'text/plain',
-                                'role': msg['role'],
-                                'model_type': msg['model_type'],
+                                'role': msg.get('role'),
+                                'model_type': msg.get('model_type', model_type),
                                 'sender': {
-                                    'id': user.id if msg['role'] == 'user' else ai_user.id,
-                                    'first_name': user.first_name if msg[
-                                                                         'role'] == 'user' else ai_user.first_name,
-                                    'last_name': user.last_name if msg[
-                                                                       'role'] == 'user' else ai_user.last_name,
-                                    'username': user.username if msg['role'] == 'user' else ai_user.username
+                                    'id': user.id if msg.get('role') == 'user' else ai_user.id,
+                                    'first_name': user.first_name if msg.get('role') == 'user' else ai_user.first_name,
+                                    'last_name': user.last_name if msg.get('role') == 'user' else ai_user.last_name,
+                                    'username': user.username if msg.get('role') == 'user' else ai_user.username
                                 },
                                 'created_at': timezone.now()
                             }
-                            for msg in history
+                            for msg in history if msg['role'] != 'system'
                         ] + [
-                            {
-                                'id': str(uuid.uuid4()),
-                                'content': message,
-                                'content_type': 'text/plain',
-                                'role': user_role,
-                                'model_type': model_type,
-                                'sender': {
-                                    'id': user.id,
-                                    'first_name': user.first_name,
-                                    'last_name': user.last_name,
-                                    'username': user.username
+                            msg for msg in [
+                                {
+                                    'id': str(uuid.uuid4()),
+                                    'content': message,
+                                    'content_type': 'text/plain',
+                                    'role': user_role,
+                                    'model_type': model_type,
+                                    'sender': {
+                                        'id': user.id,
+                                        'first_name': user.first_name,
+                                        'last_name': user.last_name,
+                                        'username': user.username
+                                    },
+                                    'created_at': timezone.now()
                                 },
-                                'created_at': timezone.now()
-                            },
-                            {
-                                'id': str(uuid.uuid4()),
-                                'content': ai_response['data']['message'],
-                                'content_type': ai_response['data'].get('content_type', 'text/plain'),
-                                'role': ai_response['data']['role'],
-                                'model_type': ai_response['data']['model_type'],
-                                'sender': {
-                                    'id': ai_user.id,
-                                    'first_name': ai_user.first_name,
-                                    'last_name': ai_user.last_name,
-                                    'username': ai_user.username
-                                },
-                                'created_at': timezone.now()
-                            }
+                                {
+                                    'id': str(uuid.uuid4()),
+                                    'content': ai_response['data']['message'],
+                                    'content_type': ai_response['data'].get('content_type', 'text/plain'),
+                                    'role': ai_response['data']['role'],
+                                    'model_type': model_type,
+                                    'sender': {
+                                        'id': ai_user.id,
+                                        'first_name': ai_user.first_name,
+                                        'last_name': ai_user.last_name,
+                                        'username': ai_user.username
+                                    },
+                                    'created_at': timezone.now()
+                                }
+                            ] if msg['role'] != 'system'
                         ],
                         'creator': {
                             'id': user.id,
