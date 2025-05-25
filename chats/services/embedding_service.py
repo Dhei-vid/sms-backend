@@ -31,6 +31,12 @@ class EmbeddingService:
         self.embedder = HuggingFaceEmbeddings(model_name="BAAI/bge-small-en")
         self._load_embeddings_to_chroma()
 
+        # Add this debug code temporarily
+        # print("Available documents:")
+        # all_results = self.collection.get()
+        # for doc, metadata in zip(all_results['documents'], all_results['metadatas']):
+        #     print(f"Document: {doc[:100]}...")
+
     def _setup_folders(self) -> None:
         """Initialize necessary folders for embeddings storage"""
         self.base_folder = os.path.join(settings.BASE_DIR, 'data')
@@ -233,18 +239,18 @@ class EmbeddingService:
         try:
             # Get embeddings for the query
             query_embedding = self.embedding_model.encode(query).tolist()
-            print(f"Query embedding: {query_embedding}")
+            # print(f"Query embedding: {query_embedding}")
 
             # Search the collection
             results = self.collection.query(
                 query_embeddings=[query_embedding],
                 n_results=n_results
             )
-            print(f"Results: {results}")
+            # print(f"Results: {results}")
 
             # Check if results exist and have documents
             if not results or not results.get('documents') or len(results['documents']) == 0:
-                print("No similar documents found")
+                # print("No similar documents found")
                 return {
                     'success': True,  # Changed to True since this is a valid empty result
                     'message': 'No similar documents found',
@@ -264,7 +270,7 @@ class EmbeddingService:
                         'metadata': metadata,
                         'similarity': 1 - distance
                     })
-            print(f"Documents: {documents}")
+            # print(f"Documents: {documents}")
 
             return {
                 'success': True,

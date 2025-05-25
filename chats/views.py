@@ -181,21 +181,38 @@ class ChatPostView(AsyncAPIView):
             ai_user = None
 
             try:
+                if not chat_title:
+                    # Get AI Title response
+                    ai_title_response = await chat_service.generate_chat_title(
+                        message=message,
+                        model_type=chat_service.llama3_8b_8192
+                    )
+                    # print(f"AI Title Response: {ai_title_response}")
+
+                    if not ai_title_response['success']:
+                        raise Exception(ai_title_response['message'])
+                    # return ApiResponse.error(error='Title cannot be empty', http_status=status.HTTP_400_BAD_REQUEST)
+                    # print(f"Chat Title Response: {ai_title_response}")
+                    response_title = ai_title_response['data']['message']
+                    # print(f"Chat Response Title: {response_title}")
+                    chat_title =  f"{response_title.strip('"\\')} - {timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}"
+                    # print(f"Chat Title: {chat_title}")
+
                 # Handle chat and history based on save_chat flag
                 if save_chat:
                     # Create or retrieve chat
                     if chat_id:
                         chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), participants=user)
-                        print(f"Chat ID Found: {chat}")
+                        # print(f"Chat ID Found: {chat}")
                     else:
                         chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id)
                         await sync_to_async(chat.participants.add)(user)
-                        print(f"Chat ID Not Found: {chat}")
+                        # print(f"Chat ID Not Found: {chat}")
 
                     # Get history from database
                     history_messages = await sync_to_async(list)(
                         Message.objects.filter(chat=chat).order_by('created_at'))
-                    print(f"History Messages: {history_messages}")
+                    # print(f"History Messages: {history_messages}")
                     history = [
                         {
                             'role': msg.role,
@@ -210,24 +227,24 @@ class ChatPostView(AsyncAPIView):
                     chat = None
                     history_messages = []
 
-                print(f"History: {history}")
+                # print(f"History: {history}")
 
                 # Get AI user
                 if model_type in chat_service.GEMINI_MODELS and chat_service.gemini:
                     ai_user = await sync_to_async(CustomUser.objects.get)(username="gemini")
-                    print(f"Gemini User: {ai_user}")
+                    # print(f"Gemini User: {ai_user}")
                 elif model_type in chat_service.GROQ_MODELS and chat_service.groq:
                     ai_user = await sync_to_async(CustomUser.objects.get)(username="groq")
-                    print(f"Groq User: {ai_user}")
+                    # print(f"Groq User: {ai_user}")
                 else:
-                    print("No AI User Found for the specified model type")
+                    # print("No AI User Found for the specified model type")
                     raise Exception("Model User Not Found")
 
                 if save_chat and chat:
                     # Add AI user to participants if saving
                     is_participant = await sync_to_async(chat.participants.filter(id=ai_user.id).exists)()
                     if not is_participant:
-                        print(f"Adding AI user {ai_user.username} to chat participants")
+                        # print(f"Adding AI user {ai_user.username} to chat participants")
                         await sync_to_async(chat.participants.add)(ai_user)
 
                     # Create user message
@@ -238,13 +255,13 @@ class ChatPostView(AsyncAPIView):
                         role=user_role,
                         model_type=model_type
                     )
-                    print(f"User message created: {user_message}")
+                    # print(f"User message created: {user_message}")
 
                 # Inside ChatPostView.post method
                 embedded_context = None
                 if use_embedded_data:
                     similar_docs = await embedding_service.similarity_search(message)
-                    print(f"Similar Docs: {similar_docs}")
+                    # print(f"Similar Docs: {similar_docs}")
                     if similar_docs['success'] and similar_docs['data'] and len(similar_docs['data']) > 0:
                         embedded_context = similar_docs['data'][0]['content']
                     else:
@@ -259,7 +276,7 @@ class ChatPostView(AsyncAPIView):
                     use_embedded_data=use_embedded_data,
                     embedded_context=embedded_context if 'embedded_context' in locals() else None
                 )
-                print(f"AI Response: {ai_response}")
+                # print(f"AI Response: {ai_response}")
 
                 if not ai_response['success']:
                     raise Exception(ai_response['message'])
@@ -273,12 +290,12 @@ class ChatPostView(AsyncAPIView):
                         role=ai_response['data']['role'],
                         model_type=ai_response['data']['model_type']
                     )
-                    print(f"AI message created: {ai_message}")
+                    # print(f"AI message created: {ai_message}")
 
                     # Update chat title if needed
-                    if not history_messages:
-                        chat.title = f"{chat_title} - {timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}"
-                        await sync_to_async(chat.save)()
+                    # if not history_messages:
+                    #     chat.title = f"{chat_title} - {timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}"
+                    #     await sync_to_async(chat.save)()
 
                     # Return full chat data
                     chat = await sync_to_async(Chat.objects.prefetch_related('messages').get)(id=chat.id)
@@ -375,7 +392,7 @@ class ChatPostView(AsyncAPIView):
                 )
 
             except Exception as e:
-                print(f"Error in chat processing: {str(e)}")
+                # print(f"Error in chat processing: {str(e)}")
                 return await ApiResponse.async_error(
                     error=str(e),
                     data=None,
@@ -484,6 +501,7 @@ class EmbeddingView(AsyncAPIView):
                     f for f in os.listdir(data_folder)
                     if f in file_names and os.path.isfile(os.path.join(data_folder, f))
                 ]
+                # print(f"Files to process: {files_to_process}")
                 if not files_to_process:
                     return await ApiResponse.async_error(
                         error='No matching files found in data folder',
@@ -495,6 +513,7 @@ class EmbeddingView(AsyncAPIView):
                     f for f in os.listdir(data_folder)
                     if os.path.isfile(os.path.join(data_folder, f))
                 ]
+                # print(f"Files to process: {files_to_process}")
                 if not files_to_process:
                     return await ApiResponse.async_error(
                         error='No files found in data folder',
@@ -505,6 +524,7 @@ class EmbeddingView(AsyncAPIView):
             for file_name in files_to_process:
                 file_path = os.path.join(data_folder, file_name)
                 result = await embedding_service.process_file_path(file_path)
+                print(f"Processing file: {file_name}, Result: {result}")
                 if result['success']:
                     results.append(result['data'])
 
