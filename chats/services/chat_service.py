@@ -62,7 +62,7 @@ class ChatService:
                     'role': 'system',
                     'message': f"Here is some relevant context:\n{embedded_context}"
                 })
-                print(f"Using embedded history: {history}")
+                # print(f"Using embedded history: {history}")
 
             formatted_history_response = self.format_history(history)
             if not formatted_history_response['success']:

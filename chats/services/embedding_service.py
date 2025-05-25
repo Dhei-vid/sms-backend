@@ -31,6 +31,23 @@ class EmbeddingService:
         self.embedder = HuggingFaceEmbeddings(model_name="BAAI/bge-small-en")
         self._load_embeddings_to_chroma()
 
+    async def clear_collection(self):
+        try:
+            # print(f"Clearing collection: {self.collection.name}")
+            self.collection.delete(where={})  # Deletes all documents
+            # print(f"Collection cleared successfully. {self.collection.name} now has {self.collection.count()} documents.")
+            return {
+                'success': True,
+                'message': 'Collection cleared successfully',
+                'data': None
+            }
+        except Exception as e:
+            return {
+                'success': False,
+                'message': f'Error clearing collection: {str(e)}',
+                'data': None
+            }
+
         # Add this debug code temporarily
         # print("Available documents:")
         # all_results = self.collection.get()

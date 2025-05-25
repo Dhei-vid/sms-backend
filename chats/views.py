@@ -489,6 +489,7 @@ class EmbeddingView(AsyncAPIView):
         results = []
 
         try:
+            await embedding_service.clear_collection()
             if not os.path.exists(data_folder):
                 return await ApiResponse.async_error(
                     error='Data folder not found',
