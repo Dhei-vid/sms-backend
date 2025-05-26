@@ -77,7 +77,8 @@ INSTALLED_APPS = [
     # Your apps
     'api',
     'users',
-    'chats'
+    'chats',
+    'products'
 ]
 
 MIDDLEWARE = [
