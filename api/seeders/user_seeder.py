@@ -1,11 +1,13 @@
 from .base_seeder import Seeder
 from users.models import CustomUser
 from django.contrib.auth.hashers import make_password
+from api.helpers import Utils
+
+admin_email = Utils.admin_email
 
 
 class UserSeeder(Seeder):
     def run(self):
-        admin_email = 'admin@example.com'
         # Admin user
         if not CustomUser.objects.filter(email=admin_email).exists():
             CustomUser.objects.create(

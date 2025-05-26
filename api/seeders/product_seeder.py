@@ -1,11 +1,14 @@
 from .base_seeder import Seeder
 from products.models import Product
 from users.models import CustomUser
+from api.helpers import Utils
+
+admin_email = Utils.admin_email
 
 
 class ProductSeeder(Seeder):
     def run(self):
-        admin_user = CustomUser.objects.get(email='admin@example.com')
+        admin_user = CustomUser.objects.get(email=admin_email)
         if admin_user:
             test_products = [
                 {
