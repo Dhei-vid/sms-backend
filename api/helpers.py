@@ -1,17 +1,22 @@
 from ulid import ULID
 from django.db import models
-from rest_framework.response import Response
-from rest_framework import status
 import random
 import string
-from django.core.mail import send_mail
-from django.conf import settings
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils.html import strip_tags
 import os
 from datetime import datetime
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from django.contrib.auth import get_user_model
+from rest_framework_simplejwt.settings import api_settings
+from functools import wraps
+import json
+from rest_framework import status
+from rest_framework.response import Response
+from django.http import JsonResponse, HttpResponse
+from asgiref.sync import sync_to_async
 
 
 class ULIDField(models.CharField):
@@ -22,7 +27,7 @@ class ULIDField(models.CharField):
 
     def pre_save(self, model_instance, add):
         if add and not getattr(model_instance, self.attname):
-            value = str(ULID())
+            value = str(ULID()).lower()
             setattr(model_instance, self.attname, value)
             return value
         else:
@@ -31,23 +36,76 @@ class ULIDField(models.CharField):
 
 class ApiResponse:
     """
-    A utility class to standardize API responses.
+    Async-compatible response handler that returns Response objects for async views
     """
+
     @staticmethod
-    def success(data=None, message="Successful", http_status=status.HTTP_200_OK):
-        return Response({
-            'status': True,
-            'message': message,
-            'data': data
-        }, status=http_status)
+    def _format_response(http_status: bool, message=None, data=None, error=None, status_code=None, pagination=None):
+        """Standardized response format"""
+        response = {
+            'status': http_status,
+            'status_code': status_code or (status.HTTP_200_OK if http_status else status.HTTP_400_BAD_REQUEST)
+        }
+        if message is not None:
+            response['message'] = message
+        if data is not None:
+            response['data'] = data
+        if pagination is not None:
+            response['pagination'] = pagination
+        if error is not None:
+            response['error'] = error
+        return response
+
+    @classmethod
+    async def async_success(cls, data=None, message="Successful", http_status=status.HTTP_200_OK, pagination=None):
+        """For async views - returns a Response"""
+        response_data = cls._format_response(
+            http_status=True,
+            status_code=http_status,
+            message=message,
+            data=data,
+            pagination=pagination
+        )
+        return Response(response_data, status=http_status)
+
+    @classmethod
+    async def async_error(cls, error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, data=None):
+        """For async views - returns a Response"""
+        response_data = cls._format_response(
+            http_status=False,
+            status_code=http_status,
+            error=error,
+            data=data,
+        )
+        return Response(response_data, status=http_status)
+
+    @staticmethod
+    def success(data=None, message="Successful", http_status=status.HTTP_200_OK, pagination=None):
+        request_status = True
+        response = {
+            'status': request_status,
+            'status_code': http_status or (status.HTTP_200_OK if status else status.HTTP_400_BAD_REQUEST)
+        }
+        if message is not None:
+            response['message'] = message
+        if data is not None:
+            response['data'] = data
+        if pagination is not None:
+            response['pagination'] = pagination
+        return Response(response, status=http_status)
 
     @staticmethod
     def error(error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, http_data=None):
-        return Response({
-            'status': False,
-            'error': error,
-            'data': http_data
-        }, status=http_status)
+        request_status = False
+        response = {
+            'status': request_status,
+            'status_code': http_status or (status.HTTP_200_OK if status else status.HTTP_400_BAD_REQUEST)
+        }
+        if http_data is not None:
+            response['data'] = http_data
+        if error is not None:
+            response['error'] = error
+        return Response(response, status=http_status)
 
 
 class Utils:
@@ -98,3 +156,36 @@ class Utils:
             recipient_list=[user.email],
             html_message=html_message
         )
+
+
+class AsyncJWTAuthentication(JWTAuthentication):
+    def authenticate(self, request):
+        header = request.META.get('HTTP_AUTHORIZATION')
+        if not header:
+            return None
+
+        try:
+            # Remove 'Bearer ' prefix
+            raw_token = header.split(' ')[1]
+            validated_token = self.get_validated_token(raw_token)
+
+            # Get user synchronously
+            user = self.get_user(validated_token)
+            if user is None:
+                return None
+
+            return user, validated_token
+
+        except Exception:
+            return None
+
+    def get_user(self, validated_token):
+        """
+        Synchronous user lookup
+        """
+        try:
+            user_id = validated_token[api_settings.USER_ID_FIELD]
+            user = get_user_model().objects.get(id=user_id)
+            return user
+        except (get_user_model().DoesNotExist, KeyError):
+            return None
