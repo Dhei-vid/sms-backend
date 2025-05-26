@@ -111,20 +111,35 @@ class CustomUser(AbstractUser):
     # Use settings.AUTH_USER_MODEL to correctly reference the user model.
     # on_delete=models.SET_NULL means if the creator user is deleted,
     # this field becomes NULL. Adjust if different behavior is needed (e.g., PROTECT).
-    creator = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='created_users'  # Avoids clash with default user relations
-    )
+    # creator = models.ForeignKey(
+    #     settings.AUTH_USER_MODEL,
+    #     on_delete=models.SET_NULL,
+    #     null=True,
+    #     blank=True,
+    #     related_name='created_users'  # Avoids clash with default user relations
+    # )
+    #
+    # updated_by = models.ForeignKey(
+    #     settings.AUTH_USER_MODEL,
+    #     on_delete=models.SET_NULL,
+    #     null=True,
+    #     blank=True,
+    #     related_name="updated_users"
+    # )
 
-    updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+    creator = models.ForeignKey(
+        'self',
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
-        related_name="updated_users"
+        related_name='created_custom_users'  # Changed from created_users
+    )
+    updated_by = models.ForeignKey(
+        'self',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='updated_custom_users'  # Changed from updated_users
     )
 
     # updatedAt: DateTimeField that automatically updates on save.

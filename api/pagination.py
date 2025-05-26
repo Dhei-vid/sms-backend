@@ -1,5 +1,5 @@
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.response import Response
+from .helpers import ApiResponse
 
 
 class CustomPagination(PageNumberPagination):
@@ -8,9 +8,9 @@ class CustomPagination(PageNumberPagination):
     max_page_size = 1000
 
     def get_paginated_response(self, data):
-        return Response({
-            'data': data,
-            'pagination': {
+        return ApiResponse.success(
+            data=data,
+            pagination={
                 'total': self.page.paginator.count,
                 'per_page': self.page_size,
                 'current_page': self.page.number,
@@ -20,7 +20,7 @@ class CustomPagination(PageNumberPagination):
                 'next_page_url': self.get_next_link(),
                 'previous_page_url': self.get_previous_link(),
             }
-        })
+        )
 
     def paginate_queryset(self, queryset, request, view=None):
         if '_all' in request.query_params:

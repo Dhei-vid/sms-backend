@@ -44,8 +44,10 @@ class CustomUserSerializer(serializers.ModelSerializer):
     """
     Main serializer with nested creator and updated_by details
     """
-    creator = UserBasicSerializer(source='creator_id', read_only=True)
-    updated_by = UserBasicSerializer(source='updated_by_id', read_only=True)
+    # creator = UserBasicSerializer(source='creator_id', read_only=True)
+    # updated_by = UserBasicSerializer(source='updated_by_id', read_only=True)
+    creator = UserBasicSerializer(read_only=True)
+    updated_by = UserBasicSerializer(read_only=True)
     """
     Serializer for the CustomUser model.
     """

@@ -52,6 +52,24 @@ class UserSeeder(Seeder):
                 'role': 'user',
                 'username': 'janesmith',
                 'gender': 'female'
+            },
+            {
+                'email': 'groq-ai@example.com',
+                'password': make_password('password123'),
+                'first_name': 'Groq',
+                'last_name': 'AI',
+                'role': 'ai-developer',
+                'username': 'groq',
+                'gender': 'male'
+            },
+            {
+                'email': 'gemeni-ai@example.com',
+                'password': make_password('password123'),
+                'first_name': 'Gemeni',
+                'last_name': 'AI',
+                'role': 'ai-developer',
+                'username': 'gemeni',
+                'gender': 'female'
             }
         ]
 
