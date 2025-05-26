@@ -539,3 +539,28 @@ class EmbeddingView(AsyncAPIView):
                 error=str(e),
                 data=None
             )
+
+    async def get(self, request):
+        """Handle GET request to delete ChromaDB directory"""
+        try:
+            result = await embedding_service.delete_chroma_db()
+
+            if result['success']:
+                return await ApiResponse.async_success(
+                    message=result['message'],
+                    data=result['data']
+                )
+            else:
+                return await ApiResponse.async_error(
+                    error=result['message'],
+                    data=result['data'],
+                    http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+
+        except Exception as e:
+            return await ApiResponse.async_error(
+                error=f'Error handling ChromaDB deletion: {str(e)}',
+                data=None,
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+

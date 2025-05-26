@@ -10,6 +10,8 @@ import os
 import asyncio
 from asgiref.sync import sync_to_async
 from django.conf import settings
+import shutil
+import gc
 
 
 class EmbeddingService:
@@ -83,6 +85,57 @@ class EmbeddingService:
                     metadatas=metadatas,
                     embeddings=embeddings
                 )
+
+    async def delete_chroma_db(self):
+        """Delete the ChromaDB directory to remove all cached embeddings"""
+        try:
+            # Path to ChromaDB directory
+            chroma_dir = '.chromadb'
+
+            # Release current ChromaDB resources
+            if hasattr(self, 'collection'):
+                self.collection = None
+            if hasattr(self, 'client'):
+                self.client = None
+
+            # Force garbage collection to release file handles
+            gc.collect()
+
+            # Add a small delay to ensure resources are released
+            await asyncio.sleep(1)
+
+            # Check if directory exists and delete it
+            if os.path.exists(chroma_dir):
+                shutil.rmtree(chroma_dir, ignore_errors=True)
+
+            # Reinitialize ChromaDB client and collection
+            self.client = chromadb.PersistentClient(
+                path=".chromadb",
+                settings=chromadb.Settings(
+                    anonymized_telemetry=False,
+                    is_persistent=True
+                )
+            )
+            self.collection = self.client.get_or_create_collection(
+                name="embedded_data",
+                metadata={"hnsw:space": "cosine"}
+            )
+
+            # Load embeddings asynchronously
+            await sync_to_async(self._load_embeddings_to_chroma)()
+
+            return {
+                'success': True,
+                'message': 'ChromaDB directory deleted and reinitialized successfully',
+                'data': None
+            }
+
+        except Exception as e:
+            return {
+                'success': False,
+                'message': f'Error deleting ChromaDB directory: {str(e)}',
+                'data': None
+            }
 
     @sync_to_async
     def _load_document(self, file_path: str) -> List:
