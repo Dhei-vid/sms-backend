@@ -6,7 +6,6 @@ from django.contrib.auth.hashers import make_password
 class UserSeeder(Seeder):
     def run(self):
         admin_email = 'admin@example.com'
-        admin_user = CustomUser.objects.get(email=admin_email)
         # Admin user
         if not CustomUser.objects.filter(email=admin_email).exists():
             CustomUser.objects.create(
@@ -24,6 +23,7 @@ class UserSeeder(Seeder):
             self.log_warning(f'Admin ({admin_email}) user already exists')
 
         # Regular users
+        admin_user = CustomUser.objects.get(email=admin_email)
         test_users = [
             {
                 'email': 'bernard.iorver28@gmail.com',
