@@ -6,6 +6,7 @@ from django.contrib.auth.hashers import make_password
 class UserSeeder(Seeder):
     def run(self):
         admin_email = 'admin@example.com'
+        admin_user = CustomUser.objects.get(email=admin_email)
         # Admin user
         if not CustomUser.objects.filter(email=admin_email).exists():
             CustomUser.objects.create(
@@ -26,6 +27,7 @@ class UserSeeder(Seeder):
         test_users = [
             {
                 'email': 'bernard.iorver28@gmail.com',
+                'creator_id': admin_user.id,
                 'password': make_password('password123'),
                 'first_name': 'Bernard',
                 'last_name': 'Iorver',
@@ -37,6 +39,7 @@ class UserSeeder(Seeder):
             },
             {
                 'email': 'john@example.com',
+                'creator_id': admin_user.id,
                 'password': make_password('password123'),
                 'first_name': 'John',
                 'last_name': 'Doe',
@@ -46,6 +49,7 @@ class UserSeeder(Seeder):
             },
             {
                 'email': 'jane@example.com',
+                'creator_id': admin_user.id,
                 'password': make_password('password123'),
                 'first_name': 'Jane',
                 'last_name': 'Smith',
@@ -55,6 +59,7 @@ class UserSeeder(Seeder):
             },
             {
                 'email': 'groq-ai@example.com',
+                'creator_id': admin_user.id,
                 'password': make_password('password123'),
                 'first_name': 'Groq',
                 'last_name': 'AI',
@@ -64,6 +69,7 @@ class UserSeeder(Seeder):
             },
             {
                 'email': 'gemeni-ai@example.com',
+                'creator_id': admin_user.id,
                 'password': make_password('password123'),
                 'first_name': 'Gemeni',
                 'last_name': 'AI',
@@ -73,9 +79,12 @@ class UserSeeder(Seeder):
             }
         ]
 
-        for user_data in test_users:
-            if not CustomUser.objects.filter(email=user_data['email']).exists():
-                CustomUser.objects.create(**user_data)
-                self.log_success(f"Created user: {user_data['email']}")
-            else:
-                self.log_warning(f"User already exists: {user_data['email']}")
+        if admin_user:
+            for user_data in test_users:
+                if not CustomUser.objects.filter(email=user_data['email']).exists():
+                    CustomUser.objects.create(**user_data)
+                    self.log_success(f"Created user: {user_data['email']}")
+                else:
+                    self.log_warning(f"User already exists: {user_data['email']}")
+        else:
+            self.log_warning('Admin user does not exist. Please create an admin user first.')
