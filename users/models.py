@@ -23,6 +23,11 @@ class CustomUser(AbstractUser):
         ('user', 'User'),
         ('admin', 'Admin'),
         ('ai-developer', 'AI Developer'),
+        ('moderator', 'Moderator'),
+        ('teacher', 'Teacher'),
+        ('student', 'Student'),
+        ('vendor', 'Vendor'),
+        ('parent', 'Parent'),
     ]
     STATUS_CHOICES = [
         ('active', 'Active'),
