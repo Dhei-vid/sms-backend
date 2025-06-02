@@ -1,3 +1,5 @@
+import uuid
+
 import chromadb
 from chromadb.config import Settings
 from sentence_transformers import SentenceTransformer
@@ -32,6 +34,90 @@ class EmbeddingService:
         self._setup_folders()
         self.embedder = HuggingFaceEmbeddings(model_name="BAAI/bge-small-en")
         self._load_embeddings_to_chroma()
+        self._embedding_model = None
+        self.persist_directory = os.path.join(settings.BASE_DIR, 'chroma_db')
+        self.collection_name = 'embedded_data'
+        self.db = chromadb.PersistentClient(path=self.persist_directory)
+
+    def _get_embedding_model(self):
+        """Lazy load the embedding model only when needed"""
+        if self._embedding_model is None:
+            try:
+                self._embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+            except Exception as e:
+                print(f"Error loading embedding model: {str(e)}")
+                raise
+        return self._embedding_model
+
+    async def _process_file(self, file_path):
+        """Process file content into chunks of text"""
+        try:
+            file_extension = os.path.splitext(file_path)[1].lower()
+
+            if file_extension == '.txt':
+                with open(file_path, 'r', encoding='utf-8') as file:
+                    content = file.read()
+                    # Split content into manageable chunks
+                    texts = [content[i:i + 1000] for i in range(0, len(content), 1000)]
+
+            elif file_extension == '.json':
+                with open(file_path, 'r', encoding='utf-8') as file:
+                    data = json.load(file)
+                    if isinstance(data, list):
+                        texts = [json.dumps(item) for item in data]
+                    else:
+                        texts = [json.dumps(data)]
+
+            else:
+                raise ValueError(f"Unsupported file type: {file_extension}")
+
+            # Remove empty chunks
+            texts = [text.strip() for text in texts if text.strip()]
+
+            return texts
+
+        except Exception as e:
+            raise Exception(f"Error processing file {file_path}: {str(e)}")
+
+    async def process_file_path_optimize(self, file_path):
+        try:
+            # Validate file existence
+            if not os.path.exists(file_path):
+                return {
+                    'success': False,
+                    'data': None,
+                    'message': f'File not found: {file_path}'
+                }
+
+            # Process file content
+            texts = await self._process_file(file_path)
+            embeddings_result = await self.get_embeddings(texts)
+
+            if not embeddings_result['success']:
+                return embeddings_result
+
+            # Continue with existing processing
+            collection = self.db.get_or_create_collection(name=self.collection_name)
+            collection.add(
+                documents=texts,
+                embeddings=embeddings_result['data'].tolist(),
+                ids=[str(uuid.uuid4()) for _ in texts]
+            )
+
+            return {
+                'success': True,
+                'data': {
+                    'file': os.path.basename(file_path),
+                    'chunks': len(texts)
+                },
+                'message': 'File processed successfully'
+            }
+        except Exception as e:
+            return {
+                'success': False,
+                'data': None,
+                'message': f'Error processing file: {str(e)}'
+            }
 
     async def clear_collection(self):
         try:
