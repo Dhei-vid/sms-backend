@@ -524,7 +524,8 @@ class EmbeddingView(AsyncAPIView):
 
             for file_name in files_to_process:
                 file_path = os.path.join(data_folder, file_name)
-                result = await embedding_service.process_file_path(file_path)
+                # result = await embedding_service.process_file_path(file_path)
+                result = await embedding_service.process_file_path_optimize(file_path)
                 print(f"Processing file: {file_name}, Result: {result}")
                 if result['success']:
                     results.append(result['data'])
