@@ -37,12 +37,15 @@ DEBUG = True
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
+    "http://127.0.0.1:8080",
     'https://benion-ml-api.onrender.com',
+    'https://lovable.dev'
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
 ALLOWED_HOSTS = [
     "benion-ml-api.onrender.com",
+    "lovable.dev",
     "localhost",
     "127.0.0.1",
 ]
@@ -78,7 +81,8 @@ INSTALLED_APPS = [
     'api',
     'users',
     'chats',
-    'products'
+    'products',
+    'schools',
 ]
 
 MIDDLEWARE = [

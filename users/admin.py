@@ -46,6 +46,7 @@ class CustomUserAdmin(admin.ModelAdmin):
     list_filter = ('role', 'status', 'gender', 'is_active', 'date_joined')
     search_fields = ('username', 'email', 'first_name', 'last_name')
     readonly_fields = ('id', 'date_joined', 'updated_at')
+    filter_horizontal = ('groups', 'user_permissions')
 
     fieldsets = (
         ('Personal Info', {
@@ -53,6 +54,9 @@ class CustomUserAdmin(admin.ModelAdmin):
         }),
         ('Status & Role', {
             'fields': ('role', 'status', 'is_active', 'is_staff', 'is_superuser')
+        }),
+        ('Permissions', {
+            'fields': ('groups', 'user_permissions', 'permissions'),
         }),
         ('Profile', {
             'fields': ('profile_image_url', 'profile_image_public_id', 'language_preference', 'theme')
@@ -64,7 +68,7 @@ class CustomUserAdmin(admin.ModelAdmin):
             'fields': ('two_factor_enabled', 'data_sharing_consent')
         }),
         ('Relationships', {
-            'fields': ('creator', 'updated_by')
+            'fields': ('creator', 'updated_by', 'school')
         }),
         ('Timestamps', {
             'fields': ('date_joined', 'updated_at')
@@ -76,7 +80,7 @@ class CustomUserAdmin(admin.ModelAdmin):
             'classes': ('wide',),
             'fields': (
                 'username', 'password', 'email', 'first_name', 'last_name',
-                'role', 'status', 'gender', 'birthday'
+                'role', 'status', 'gender', 'birthday', 'groups', 'user_permissions'
             )
         }),
     )

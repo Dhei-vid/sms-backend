@@ -2,7 +2,19 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.conf import settings  # To reference the AUTH_USER_MODEL for ForeignKey
 # import uuid
+from django.core.exceptions import ValidationError
 from api.helpers import ULIDField
+
+
+def validate_permissions(value):
+    if not isinstance(value, list):
+        raise ValidationError('Permissions must be a list')
+
+    for permission in value:
+        if not isinstance(permission, str):
+            raise ValidationError('Each permission must be a string')
+        if not permission.strip():
+            raise ValidationError('Empty permission strings are not allowed')
 
 
 # Create your models here.
@@ -28,6 +40,7 @@ class CustomUser(AbstractUser):
         ('student', 'Student'),
         ('vendor', 'Vendor'),
         ('parent', 'Parent'),
+        ('staff', 'Staff'),
     ]
     STATUS_CHOICES = [
         ('active', 'Active'),
@@ -112,6 +125,8 @@ class CustomUser(AbstractUser):
     # dataSharingConsent: BooleanField with default.
     data_sharing_consent = models.BooleanField(default=True)
 
+    permissions = models.JSONField(default=list, blank=True, validators=[validate_permissions], help_text='List of permission strings')
+
     # creatorId: ForeignKey to self. Optional relationship.
     # Use settings.AUTH_USER_MODEL to correctly reference the user model.
     # on_delete=models.SET_NULL means if the creator user is deleted,
@@ -145,6 +160,13 @@ class CustomUser(AbstractUser):
         null=True,
         blank=True,
         related_name='updated_custom_users'  # Changed from updated_users
+    )
+    school = models.ForeignKey(
+        'schools.School',
+        on_delete=models.CASCADE,
+        related_name='schools',
+        null=True,
+        blank=True
     )
 
     # updatedAt: DateTimeField that automatically updates on save.

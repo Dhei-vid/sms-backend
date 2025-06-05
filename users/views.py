@@ -190,12 +190,16 @@ class UserDetailView(APIView):
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
             data = request.data.copy()  # Make a mutable copy of the data
-            data['updated_by_id'] = request.user.id  # Set creator_id from logged-in user
+            school_id = data['school_id'] if 'school_id' in data else None
             serializer = UserBasicSerializer(user, data=data, partial=True)
             # request.data.updated_by_id = request.user.id
             # serializer = CustomUserSerializer(user, data=request.data, partial=True)
             if serializer.is_valid():
-                serializer.save(updated_by_id=request.user.id)  # Set updated_by
+                if school_id:
+                    serializer.save(updated_by_id=request.user.id, school_id=school_id)  # Set updated_by
+                else:
+                    serializer.save(updated_by_id=request.user.id)  # Set updated_by
+
                 return ApiResponse.success(
                     data=serializer.data,
                     message='User Updated Successfully'
