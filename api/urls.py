@@ -8,6 +8,7 @@ urlpatterns = [
     path('chats', include('chats.urls')),
     path('products', include('products.urls')),
     path('schools', include('schools.urls')),
+    path('stakeholders', include('stakeholders.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
     path('auth/forgot-password', ForgotPasswordView.as_view(), name='forgot-password'),

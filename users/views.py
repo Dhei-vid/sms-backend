@@ -91,6 +91,7 @@ class UsersView(ListCreateAPIView):
         try:
             data = request.data.copy()  # Make a mutable copy of the data
             data['creator_id'] = request.user.id  # Set creator_id from logged-in user
+            school_id = data['school_id'] if 'school_id' in data else None
 
             # Remove password from data before serializer validation
             # default_password = "Benion@2024"
@@ -101,9 +102,15 @@ class UsersView(ListCreateAPIView):
             serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
                 # Create user instance but don't save password yet
-                user = serializer.save(
-                    creator_id=request.user.id,  # Set creator directly here
-                )
+                if school_id:
+                    user = serializer.save(
+                        creator_id=request.user.id,  # Set creator directly here
+                        school_id=school_id
+                    )
+                else:
+                    user = serializer.save(
+                        creator_id=request.user.id,  # Set creator directly here
+                    )
 
                 # Set and hash password properly
                 user.set_password(default_password)
