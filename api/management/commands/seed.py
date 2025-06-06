@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 from api.seeders.user_seeder import UserSeeder
 from api.seeders.product_seeder import ProductSeeder
+from api.seeders.school_seeder import SchoolSeeder
 # Import other seeders here
 
 
@@ -19,6 +20,7 @@ class Command(BaseCommand):
         seeders = {
             'users': UserSeeder,
             'products': ProductSeeder,
+            'schools': SchoolSeeder,
             # Add other seeders here
         }
 

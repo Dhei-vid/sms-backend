@@ -26,11 +26,12 @@ class UserSeeder(Seeder):
 
         # Regular users
         admin_user = CustomUser.objects.get(email=admin_email)
+        user_password = 'password123'
         test_users = [
             {
                 'email': 'bernard.iorver28@gmail.com',
                 'creator_id': admin_user.id,
-                'password': make_password('password123'),
+                'password': make_password(user_password),
                 'first_name': 'Bernard',
                 'last_name': 'Iorver',
                 'role': 'admin',
@@ -42,7 +43,7 @@ class UserSeeder(Seeder):
             {
                 'email': 'john@example.com',
                 'creator_id': admin_user.id,
-                'password': make_password('password123'),
+                'password': make_password(user_password),
                 'first_name': 'John',
                 'last_name': 'Doe',
                 'role': 'user',
@@ -52,7 +53,7 @@ class UserSeeder(Seeder):
             {
                 'email': 'jane@example.com',
                 'creator_id': admin_user.id,
-                'password': make_password('password123'),
+                 'password': make_password(user_password),
                 'first_name': 'Jane',
                 'last_name': 'Smith',
                 'role': 'user',
@@ -62,7 +63,7 @@ class UserSeeder(Seeder):
             {
                 'email': 'groq-ai@example.com',
                 'creator_id': admin_user.id,
-                'password': make_password('password123'),
+                'password': make_password(user_password),
                 'first_name': 'Groq',
                 'last_name': 'AI',
                 'role': 'ai-developer',
@@ -72,12 +73,57 @@ class UserSeeder(Seeder):
             {
                 'email': 'gemeni-ai@example.com',
                 'creator_id': admin_user.id,
-                'password': make_password('password123'),
+                'password': make_password(user_password),
                 'first_name': 'Gemeni',
                 'last_name': 'AI',
                 'role': 'ai-developer',
                 'username': 'gemeni',
                 'gender': 'female'
+            },
+            {
+                'email': 'johnteacher@test.com',
+                'password': make_password(user_password),
+                'first_name': 'John',
+                'last_name': 'Teacher',
+                'role': 'teacher',
+                'creator_id': admin_user.id,
+                'username': 'johnteacher',
+            },
+            {
+                'email': 'maryparent@test.com',
+                'password': make_password(user_password),
+                'first_name': 'Mary',
+                'last_name': 'Parent',
+                'role': 'parent',
+                'creator_id': admin_user.id,
+                'username': 'maryparent',
+            },
+            {
+                'email': 'tomstudent@test.com',
+                'password': make_password(user_password),
+                'first_name': 'Tom',
+                'last_name': 'Student',
+                'role': 'student',
+                'creator_id': admin_user.id,
+                'username': 'tomstudent',
+            },
+            {
+                'email': 'jamesvendor@test.com',
+                'password': make_password(user_password),
+                'first_name': 'James',
+                'last_name': 'Vendor',
+                'role': 'vendor',
+                'creator_id': admin_user.id,
+                'username': 'jamesvendor',
+            },
+            {
+                'email': 'sarahstaff@test.com',
+                 'password': make_password(user_password),
+                'first_name': 'Sarah',
+                'last_name': 'Staff',
+                'role': 'staff',
+                'creator_id': admin_user.id,
+                'username': 'sarahstaff',
             }
         ]
 

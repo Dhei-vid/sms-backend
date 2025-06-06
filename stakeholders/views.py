@@ -10,6 +10,35 @@ from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
+from schools.models import School
+from users.models import CustomUser
+
+
+def verify_ids(request, data):
+    school_id = data.get('school_id')
+    user_id = data.get('user_id')
+    guardian_id = data.get('guardian_id')
+
+    if not user_id:
+        return False, 'User ID is required for updating stakeholder'
+
+    save_params = {'updated_by_id': request.user.id, 'user_id': user_id}
+
+    if school_id:
+        found_school = School.objects.filter(id=school_id).first()
+        if not found_school:
+            return False, 'School does not exist'
+        save_params['school_id'] = school_id
+
+    if guardian_id:
+        found_guardian = Stakeholder.objects.filter(id=guardian_id).first()
+        if not found_guardian:
+            return False, 'Guardian does not exist'
+        if found_guardian.type != 'parent':
+            return False, 'Guardian must be a parent type stakeholder'
+        save_params['guardian_id'] = guardian_id
+
+    return True, save_params
 
 
 # Create your views here.
@@ -46,21 +75,23 @@ class StakeholdersView(ListCreateAPIView):
     def post(self, request):
         try:
             data = request.data.copy()
-            school_id = data['school_id'] if 'school_id' in data else None
             serializer = StakeholderBasicSerializer(data=data)
             if serializer.is_valid():
-                if school_id:
-                    serializer.save(creator_id=request.user.id, school_id=school_id)
-                else:
-                    serializer.save(creator_id=request.user.id)
-                response_data = serializer.data
-
+                is_valid, result = verify_ids(request, data)
+                if not is_valid:
+                    return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                serializer.save(**result)
                 return ApiResponse.success(
-                    data=response_data,
+                    data=serializer.data,
                     message='Stakeholder Created Successfully',
                     http_status=status.HTTP_201_CREATED
                 )
             return ApiResponse.error(http_data=serializer.errors)
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error creating stakeholder: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
         except Exception as error:
             return ApiResponse.error(
                 error=f'Error creating stakeholder: {str(error)}',
@@ -102,13 +133,13 @@ class StakeholderDetailView(APIView):
             ulid_obj = ULID.from_str(stakeholder_id.upper())
             stakeholder = Stakeholder.objects.get(id=str(ulid_obj))
             data = request.data.copy()
-            school_id = data['school_id'] if 'school_id' in data else None
+
             serializer = StakeholderBasicSerializer(stakeholder, data=data, partial=True)
             if serializer.is_valid():
-                if school_id:
-                    serializer.save(updated_by_id=request.user.id, school_id=school_id)
-                else:
-                    serializer.save(updated_by_id=request.user.id)
+                is_valid, result = verify_ids(request, data)
+                if not is_valid:
+                    return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                serializer.save(**result)
                 return ApiResponse.success(
                     data=serializer.data,
                     message='Stakeholder Updated Successfully'

@@ -22,7 +22,7 @@ class StakeholderAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ('Basic Information', {
-            'fields': ('id', 'type', 'phone', 'status', 'school', 'creator', 'updated_by')
+            'fields': ('id', 'type', 'phone', 'status', 'user', 'school', 'creator', 'updated_by')
         }),
         ('Teacher Details', {
             'fields': ('position', 'subjects', 'class_assigned', 'qualification', 'salary'),

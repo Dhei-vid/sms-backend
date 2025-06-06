@@ -13,6 +13,7 @@ from api.helpers import Utils
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
+from schools.models import School
 
 
 # Create your views here.
@@ -103,6 +104,12 @@ class UsersView(ListCreateAPIView):
             if serializer.is_valid():
                 # Create user instance but don't save password yet
                 if school_id:
+                    found_school = School.objects.filter(id=school_id).first()
+                    if not found_school:
+                        return ApiResponse.error(
+                            error='School does not exist',
+                            http_status=status.HTTP_400_BAD_REQUEST
+                        )
                     user = serializer.save(
                         creator_id=request.user.id,  # Set creator directly here
                         school_id=school_id
@@ -203,6 +210,12 @@ class UserDetailView(APIView):
             # serializer = CustomUserSerializer(user, data=request.data, partial=True)
             if serializer.is_valid():
                 if school_id:
+                    found_school = School.objects.filter(id=school_id).first()
+                    if not found_school:
+                        return ApiResponse.error(
+                            error='School does not exist',
+                            http_status=status.HTTP_400_BAD_REQUEST
+                        )
                     serializer.save(updated_by_id=request.user.id, school_id=school_id)  # Set updated_by
                 else:
                     serializer.save(updated_by_id=request.user.id)  # Set updated_by

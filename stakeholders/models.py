@@ -2,6 +2,8 @@ from django.db import models
 from api.helpers import ULIDField
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
 
 
 # Create your models here.
@@ -49,13 +51,18 @@ def validate_performance(value):
 def validate_children(value):
     if not isinstance(value, list):
         raise ValidationError('Children must be a list')
-    required_keys = ['id', 'name', 'grade']
-    for child in value:
-        if not isinstance(child, dict):
-            raise ValidationError('Each child must be a dictionary')
-        for key in required_keys:
-            if key not in child:
-                raise ValidationError(f'Missing required key in child: {key}')
+
+    with transaction.atomic():
+        for child_id in value:
+            if not isinstance(child_id, str):
+                raise ValidationError('Each child ID must be a string')
+
+            try:
+                child = Stakeholder.objects.select_for_update().get(id=child_id)
+                if child.type != 'student':
+                    raise ValidationError(f'Stakeholder {child_id} is not a student')
+            except ObjectDoesNotExist:
+                raise ValidationError(f'Invalid student ID: {child_id}')
 
 
 class Stakeholder(models.Model):
@@ -73,8 +80,10 @@ class Stakeholder(models.Model):
     ]
 
     id = ULIDField(primary_key=True)
+    user = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='user_stakeholders')
     creator = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='created_stakeholders')
     updated_by = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='updated_stakeholders')
+    guardian = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependent_students')
     school = models.ForeignKey('schools.School', on_delete=models.CASCADE, null=True, blank=True)
     type = models.CharField(max_length=10, choices=STAKEHOLDER_TYPES)
     phone = models.CharField(max_length=15)
@@ -95,7 +104,6 @@ class Stakeholder(models.Model):
     # Student specific fields
     grade = models.CharField(max_length=50, blank=True)
     age = models.PositiveIntegerField(null=True, blank=True)
-    guardian = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependent_students')
     performance = models.JSONField(default=dict, blank=True, validators=[validate_performance])
 
     # Parent specific fields
