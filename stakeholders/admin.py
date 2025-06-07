@@ -33,7 +33,7 @@ class StakeholderAdmin(admin.ModelAdmin):
             'classes': ('collapse',),
         }),
         ('Student Details', {
-            'fields': ('grade', 'age', 'guardian', 'performance'),
+            'fields': ('grade', 'age', 'guardian', 'performance', 'admission_number', 'school_fees'),
             'classes': ('collapse',),
         }),
         ('Parent Details', {

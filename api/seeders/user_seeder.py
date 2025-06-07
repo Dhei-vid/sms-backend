@@ -18,7 +18,7 @@ class UserSeeder(Seeder):
                 last_name='User',
                 role='admin',
                 is_staff=True,
-                is_superuser=True
+                is_superuser=True,
             )
             self.log_success(f'Admin ({admin_email}) user created successfully')
         else:
@@ -81,6 +81,16 @@ class UserSeeder(Seeder):
                 'gender': 'female'
             },
             {
+                'email': 'pascaldaniel@test.com',
+                'password': make_password(user_password),
+                'first_name': 'Pascal',
+                'last_name': 'Daniel',
+                'role': 'moderator',
+                'creator_id': admin_user.id,
+                'username': 'pascaldaniel',
+                'gender': 'male'
+            },
+            {
                 'email': 'johnteacher@test.com',
                 'password': make_password(user_password),
                 'first_name': 'John',
@@ -88,6 +98,7 @@ class UserSeeder(Seeder):
                 'role': 'teacher',
                 'creator_id': admin_user.id,
                 'username': 'johnteacher',
+                'gender': 'male'
             },
             {
                 'email': 'maryparent@test.com',
@@ -97,6 +108,7 @@ class UserSeeder(Seeder):
                 'role': 'parent',
                 'creator_id': admin_user.id,
                 'username': 'maryparent',
+                'gender': 'female'
             },
             {
                 'email': 'tomstudent@test.com',
@@ -106,6 +118,7 @@ class UserSeeder(Seeder):
                 'role': 'student',
                 'creator_id': admin_user.id,
                 'username': 'tomstudent',
+                'gender': 'male'
             },
             {
                 'email': 'jamesvendor@test.com',
@@ -115,6 +128,7 @@ class UserSeeder(Seeder):
                 'role': 'vendor',
                 'creator_id': admin_user.id,
                 'username': 'jamesvendor',
+                'gender': 'male'
             },
             {
                 'email': 'sarahstaff@test.com',
@@ -124,6 +138,7 @@ class UserSeeder(Seeder):
                 'role': 'staff',
                 'creator_id': admin_user.id,
                 'username': 'sarahstaff',
+                'gender': 'female'
             }
         ]
 

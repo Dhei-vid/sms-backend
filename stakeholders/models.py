@@ -48,6 +48,16 @@ def validate_performance(value):
             raise ValidationError(f'Missing required key in performance: {key}')
 
 
+def validate_school_fees(value):
+    if not isinstance(value, dict):
+        raise ValidationError('School Fees must be a dictionary')
+
+    required_keys = ['paid', 'total', 'last_payment']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
+
+
 def validate_children(value):
     if not isinstance(value, list):
         raise ValidationError('Children must be a list')
@@ -95,6 +105,8 @@ class Stakeholder(models.Model):
     class_assigned = models.CharField(max_length=50, blank=True)
     qualification = models.CharField(max_length=100, blank=True)
     salary = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    admission_number = models.CharField(max_length=100, blank=True)
+    school_fees = models.JSONField(default=dict, blank=True, validators=[validate_school_fees])
 
     # Vendor specific fields
     business = models.CharField(max_length=100, blank=True)

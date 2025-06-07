@@ -17,14 +17,14 @@ class SchoolSeeder(Seeder):
 
         # Create school
         school_data = {
-            'name': 'Benion International Academy',
+            'name': 'Delight Universal School',
             'creator_id': admin_user.id,
-            'address': '90 Majelisa Street, Kaduna, Nigeria',
+            'address': '123 Education Street, City, Country',
             'motto': 'Knowledge is Wealth',
             'type': 'secondary',
             'phone': '+2348168766556',
-            'email': 'info@benion-academy.com',
-            'website': 'https://benion-academy.com',
+            'email': 'info@delightsch.com',
+            'website': 'https://delightsch.com',
             'established_date': '2022-01-14',
             'accreditation_number': 'ACC423488',
             'license_number': 'LIC789012',
@@ -43,14 +43,14 @@ class SchoolSeeder(Seeder):
                 'accent': '#ff4081'
             },
             'logo': {
-                'image_url': 'https://storage.example.com/schools/example-logo.png',
-                'image_public_id': 'schools/example-school/logo',
-                'svg': '<svg>...</svg>'
+                'image_url': None,
+                'image_public_id': None,
+                'svg': '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="80" height="80" rx="16" fill="#1a237e"/><path d="M20 15H60C62 15 64 17 64 19V31C64 33 62 35 60 35H20V15Z" fill="#2196f3"/><path d="M20 35H60L40 50L20 35Z" fill="#ff4081"/><path d="M25 55H55C57 55 59 57 59 59V61C59 63 57 65 55 65H25C23 65 21 63 21 61V59C21 57 23 55 25 55Z" fill="#2196f3"/><text x="40" y="28" fill="white" fontSize="12" textAnchor="middle" fontFamily="Arial">DUS</text><path d="M36 42H44" stroke="white" strokeWidth="2" strokeLinecap="round"/></svg>'
             },
-            'facebook_url': 'https://facebook.com/benion-academy',
-            'twitter_url': 'https://twitter.com/benion-academy',
-            'instagram_url': 'https://instagram.com/benion-academy',
-            'linkedin_url': 'https://linkedin.com/company/benion-academy',
+            'facebook_url': 'https://facebook.com/delightsch',
+            'twitter_url': 'https://twitter.com/delightsch',
+            'instagram_url': 'https://instagram.com/delightsch',
+            'linkedin_url': 'https://linkedin.com/company/delightsch',
             'is_active': True,
             'status': 'active'
         }
@@ -73,7 +73,9 @@ class SchoolSeeder(Seeder):
                 'position': 'Senior Teacher',
                 'subjects': ['Mathematics', 'Physics'],
                 'qualification': 'Masters in Education',
-                'salary': 50000
+                'salary': 50000,
+                'class_assigned': '10B',
+                'date_joined': '2022-02-18'
             },
             {
                 'user_id': CustomUser.objects.filter(role='parent').first().id,
@@ -92,7 +94,16 @@ class SchoolSeeder(Seeder):
                 'status': 'active',
                 'grade': '10th',
                 'age': 15,
-                'performance': 'excellent'
+                'performance': 'excellent',
+                'admission_number': 'ADM001',
+                'school_fees': {
+                    'paid': 38000,
+                    'total': 50000,
+                    'last_payment': '2022-10-14'
+                },
+                'position': 'Games Prefect',
+                'class_assigned': '10B',
+                'date_joined': '2022-10-14'
             },
             {
                 'user_id': CustomUser.objects.filter(role='vendor').first().id,
@@ -102,7 +113,16 @@ class SchoolSeeder(Seeder):
                 'status': 'active',
                 'business': 'School Supplies Ltd',
                 'services': ['Books', 'Stationery'],
-                'contracts': ['2024 Supply Agreement']
+                'contracts': [
+                    {
+                        'id': "cnt-001",
+                        'title': "Maths textbooks supply 2022 -2023",
+                        'value': 57000,
+                        'start_date': "2022-06-01",
+                        'end_date': "2023-11-15",
+                        'status': 'active'
+                    }
+                ]
             },
             {
                 'user_id': CustomUser.objects.filter(role='staff').first().id,
