@@ -52,7 +52,13 @@ class SchoolSeeder(Seeder):
             'instagram_url': 'https://instagram.com/delightsch',
             'linkedin_url': 'https://linkedin.com/company/delightsch',
             'is_active': True,
-            'status': 'active'
+            'status': 'active',
+            'term': {
+                'name': 'first-term',
+                'start_date': '2024-01-08',
+                'end_date': '2024-04-30',
+                'session': '2022/2023',
+            }
         }
 
         if not School.objects.filter(name=school_data['name'], creator_id=school_data['creator_id']).exists():

@@ -35,6 +35,7 @@ def validate_subscription(value):
     if value['status'] and value['status'] not in valid_statuses:
         raise ValidationError(f'Invalid status. Must be one of: {", ".join(valid_statuses)}')
 
+
 def validate_colors(value):
     if not isinstance(value, dict):
         raise ValidationError('Colors must be a dictionary')
@@ -49,6 +50,7 @@ def validate_colors(value):
             raise ValidationError(f'{key} color must be a string')
         if color and not (color.startswith('#') and len(color) in [4, 7]):
             raise ValidationError(f'Invalid hex color code for {key}. Must be in format #RGB or #RRGGBB')
+
 
 def validate_logo(value):
     if not isinstance(value, dict):
@@ -69,6 +71,15 @@ def validate_logo(value):
         raise ValidationError('svg must be a string')
     if value['svg'] and not (value['svg'].startswith('<svg') and value['svg'].endswith('</svg>')):
         raise ValidationError('Invalid SVG format')
+
+
+def validate_term(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Current Term must be a dictionary')
+    required_keys = ['name', 'start_date', 'end_date', 'session']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key in current term: {key}')
 
 
 class School(models.Model):
@@ -126,6 +137,7 @@ class School(models.Model):
     subscription = models.JSONField(default=dict, blank=True, validators=[validate_subscription])
     color = models.JSONField(default=dict, blank=True, validators=[validate_colors])
     logo = models.JSONField(default=dict, blank=True, validators=[validate_logo])
+    term = models.JSONField(default=dict, blank=True, validators=[validate_term])
 
     # Social Media
     facebook_url = models.URLField(null=True, blank=True)
@@ -154,5 +166,7 @@ class School(models.Model):
             self.color = {}
         if self.logo is None:
             self.logo = {}
+        if self.term is None:
+            self.term = {}
         super(School, self).save(*args, **kwargs)
 

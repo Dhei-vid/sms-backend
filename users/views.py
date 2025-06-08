@@ -14,6 +14,7 @@ from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
+from stakeholders.models import Stakeholder
 
 
 # Create your views here.
@@ -114,6 +115,14 @@ class UsersView(ListCreateAPIView):
                         creator_id=request.user.id,  # Set creator directly here
                         school_id=school_id
                     )
+                    if data['role'] == 'student' or data['role'] == 'parent' or data['role'] == 'teacher' or data['role'] == 'staff' or data['role'] == 'vendor':
+                        Stakeholder.objects.create(
+                            user_id=user.id,
+                            creator_id=request.user.id,
+                            school_id=school_id,
+                            type=data['role'],
+                            status='active',
+                        )
                 else:
                     user = serializer.save(
                         creator_id=request.user.id,  # Set creator directly here

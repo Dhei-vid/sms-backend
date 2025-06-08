@@ -143,3 +143,5 @@ class Stakeholder(models.Model):
         super().clean()
         if self.performance is None:
             self.performance = {}
+        if self.school_fees is None:
+            self.school_fees = {}
