@@ -128,10 +128,11 @@ class NotificationDetailView(APIView):
                     serializer.save(updated_by_id=request.user.id, school_id=school_id)  # Set updated_by
                 else:
                     serializer.save(updated_by_id=request.user.id)  # Set updated_by
-                    return ApiResponse.success(
-                        data=serializer.data,
-                        message='Notification Updated Successfully'
-                    )
+                response = serializer.data
+                return ApiResponse.success(
+                    data=response,
+                    message='Notification Updated Successfully'
+                )
             return ApiResponse.error(http_data=serializer.errors)
         except ObjectDoesNotExist:
             return ApiResponse.error(

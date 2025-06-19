@@ -2,6 +2,24 @@ from django.db import models
 from api.helpers import ULIDField
 from users.models import CustomUser
 from schools.models import School
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+
+def validate_users(value):
+    if not isinstance(value, list):
+        raise ValidationError('Users must be a list')
+
+    with transaction.atomic():
+        for user_id in value:
+            if not isinstance(user_id, str):
+                raise ValidationError('Each user ID must be a string')
+
+            try:
+                user = CustomUser.objects.select_for_update().get(id=user_id)
+            except ObjectDoesNotExist:
+                raise ValidationError(f'Invalid user ID: {user_id}')
 
 
 class Notification(models.Model):
@@ -28,7 +46,7 @@ class Notification(models.Model):
     content = models.TextField(null=True, blank=True)
     type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     is_read = models.BooleanField(default=False)
-    users = models.ManyToManyField(School, related_name='notifications', blank=True)
+    users = models.JSONField(default=list, blank=True, validators=[validate_users])
     classes = models.JSONField(null=True, blank=True)  # Stores class IDs as a list
     status = models.CharField(max_length=10, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -15,6 +15,7 @@ from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
 from stakeholders.models import Stakeholder
+from notifications.models import Notification
 
 
 # Create your views here.
@@ -131,6 +132,15 @@ class UsersView(ListCreateAPIView):
                 # Set and hash password properly
                 user.set_password(default_password)
                 user.save()
+
+                # Send notification to user
+                Notification.objects.create(
+                    creator_id=request.user.id,
+                    title='Welcome to the System',
+                    content=f'Your account has been created. Your default password is: {default_password}',
+                    type='info',
+                    users=[str(user.id)],  # Store user ID as a string
+                )
 
                 # Send welcome email with password
                 Utils.send_password_email(user, default_password)
