@@ -84,6 +84,7 @@ INSTALLED_APPS = [
     'products',
     'schools',
     'stakeholders',
+    'notifications',
 ]
 
 MIDDLEWARE = [
