@@ -113,10 +113,10 @@ class NotificationDetailView(APIView):
     def put(self, request, notification_id):
         try:
             ulid_obj = ULID.from_str(notification_id.upper())
-            user = Notification.objects.get(id=str(ulid_obj))
+            notification = Notification.objects.get(id=str(ulid_obj))
             data = request.data.copy()
             school_id = data['school_id'] if 'school_id' in data else None
-            serializer = NotificationBasicSerializer(user, data=data, partial=True)
+            serializer = NotificationBasicSerializer(notification, data=data, partial=True)
             if serializer.is_valid():
                 if school_id:
                     found_school = School.objects.filter(id=school_id).first()

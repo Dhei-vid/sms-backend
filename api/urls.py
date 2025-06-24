@@ -11,6 +11,7 @@ urlpatterns = [
     path('stakeholders', include('stakeholders.urls')),
     path('notifications', include('notifications.urls')),
     path('schedules', include('schedules.urls')),
+    path('attendances', include('attendances.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
     path('auth/forgot-password', ForgotPasswordView.as_view(), name='forgot-password'),

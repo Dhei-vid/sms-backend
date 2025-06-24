@@ -98,9 +98,9 @@ class SchoolDetailView(APIView):
     def put(self, request, school_id):
         try:
             ulid_obj = ULID.from_str(school_id.upper())
-            user = School.objects.get(id=str(ulid_obj))
+            school = School.objects.get(id=str(ulid_obj))
             data = request.data.copy()
-            serializer = SchoolBasicSerializer(user, data=data, partial=True)
+            serializer = SchoolBasicSerializer(school, data=data, partial=True)
             if serializer.is_valid():
                 serializer.save(updated_by_id=request.user.id)
                 return ApiResponse.success(

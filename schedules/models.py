@@ -2,6 +2,7 @@ from django.db import models
 from schools.models import School
 from api.helpers import ULIDField
 from users.models import CustomUser
+import datetime
 
 
 class Schedule(models.Model):
@@ -28,7 +29,7 @@ class Schedule(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField(max_length=1000)
     type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='notice')
-    date = models.DateField(null=True, blank=True)
+    date = models.DateField(null=True, blank=True, default=datetime.date.today)
     start_time = models.TimeField(null=True, blank=True)
     end_time = models.TimeField(null=True, blank=True)
     location = models.CharField(max_length=255, null=True, blank=True)

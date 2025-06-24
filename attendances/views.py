@@ -1,0 +1,147 @@
+from rest_framework import status
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from .serializers import AttendanceBasicSerializer, AttendanceRelationSerializer
+from ulid import ULID
+from .models import Attendance
+from api.helpers import ApiResponse
+from django.core.exceptions import ObjectDoesNotExist
+from api.pagination import CustomPagination
+from rest_framework.generics import ListCreateAPIView
+from api.filters import QueryFilter
+
+
+# Create your views here.
+class AttendancesView(ListCreateAPIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+    serializer_class = AttendanceRelationSerializer
+    pagination_class = CustomPagination
+
+    def get_queryset(self):
+        queryset = Attendance.objects.all()
+        return QueryFilter.apply_filters(queryset, self.request.query_params)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+        if '_all' in request.query_params:
+            serializer = self.get_serializer(queryset, many=True)
+            return ApiResponse.success(
+                data={'data': serializer.data},
+                message='Attendance Retrieved Successfully'
+            )
+
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return ApiResponse.success(
+            data={'data': serializer.data},
+            message='Attendance Retrieved Successfully'
+        )
+
+    def post(self, request):
+        try:
+            data = request.data.copy()
+            serializer = AttendanceBasicSerializer(data=data)
+            school_id = data['school_id'] if 'school_id' in data else None
+            stakeholder_id = data['stakeholder_id'] if 'stakeholder_id' in data else None
+            if serializer.is_valid():
+                serializer.save(
+                    creator_id=request.user.id,  # Set creator directly here
+                    school_id=school_id,
+                    stakeholder_id=stakeholder_id
+                )
+                response_data = serializer.data
+
+                return ApiResponse.success(
+                    data=response_data,
+                    message='Attendance Created Successfully',
+                    http_status=status.HTTP_201_CREATED
+                )
+            return ApiResponse.error(http_data=serializer.errors)
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error creating attendance: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class AttendanceDetailView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, attendance_id):
+        try:
+            ulid_obj = ULID.from_str(attendance_id.upper())
+            notification = Attendance.objects.get(id=str(ulid_obj))
+            if not notification:
+                return ApiResponse.error(
+                    error='Attendance Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            serializer = AttendanceRelationSerializer(notification)
+            return ApiResponse.success(
+                data=serializer.data,
+                message='Attendance Retrieved Successfully'
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Attendance Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error retrieving attendance: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def put(self, request, attendance_id):
+        try:
+            ulid_obj = ULID.from_str(attendance_id.upper())
+            attendance = Attendance.objects.get(id=str(ulid_obj))
+            data = request.data.copy()
+            school_id = data['school_id'] if 'school_id' in data else None
+            stakeholder_id = data['stakeholder_id'] if 'stakeholder_id' in data else None
+            serializer = AttendanceBasicSerializer(attendance, data=data, partial=True)
+            if serializer.is_valid():
+                serializer.save(updated_by_id=request.user.id, school_id=school_id, stakeholder_id=stakeholder_id)  # Set updated_by
+                response = serializer.data
+                return ApiResponse.success(
+                    data=response,
+                    message='Attendance Updated Successfully'
+                )
+            return ApiResponse.error(http_data=serializer.errors)
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Attendance Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error updating attendance: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def delete(self, request, attendance_id):
+        try:
+            ulid_obj = ULID.from_str(attendance_id.upper())
+            product = Attendance.objects.get(id=str(ulid_obj))
+            product.delete()
+            return ApiResponse.success(
+                message='Attendance Deleted Successfully',
+                http_status=status.HTTP_204_NO_CONTENT
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Attendance Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error deleting attendance: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

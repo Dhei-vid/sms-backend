@@ -113,10 +113,10 @@ class ScheduleDetailView(APIView):
     def put(self, request, schedule_id):
         try:
             ulid_obj = ULID.from_str(schedule_id.upper())
-            user = Schedule.objects.get(id=str(ulid_obj))
+            schedule = Schedule.objects.get(id=str(ulid_obj))
             data = request.data.copy()
             school_id = data['school_id'] if 'school_id' in data else None
-            serializer = ScheduleBasicSerializer(user, data=data, partial=True)
+            serializer = ScheduleBasicSerializer(schedule, data=data, partial=True)
             if serializer.is_valid():
                 if school_id:
                     found_school = School.objects.filter(id=school_id).first()
