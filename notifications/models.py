@@ -33,7 +33,7 @@ class Notification(models.Model):
     id = ULIDField(primary_key=True, editable=False)
 
     school = models.ForeignKey(
-        School, related_name='created_notifications', on_delete=models.SET_NULL, null=True
+        School, related_name='school_notifications', on_delete=models.SET_NULL, null=True
     )
 
     creator = models.ForeignKey(
@@ -42,8 +42,8 @@ class Notification(models.Model):
     updated_by = models.ForeignKey(
         CustomUser, related_name='updated_notifications', on_delete=models.SET_NULL, null=True
     )
-    title = models.CharField(max_length=255, null=True, blank=True)
-    content = models.TextField(null=True, blank=True)
+    title = models.CharField(max_length=255)
+    content = models.TextField(max_length=255)
     type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     is_read = models.BooleanField(default=False)
     users = models.JSONField(default=list, blank=True, validators=[validate_users])
