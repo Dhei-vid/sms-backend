@@ -10,6 +10,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
+from .serializers import MarkAttendanceSerializer
 
 
 # Create your views here.
@@ -145,3 +146,24 @@ class AttendanceDetailView(APIView):
                 error=f'Error deleting attendance: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class MarkAttendanceView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+    serializer_class = MarkAttendanceSerializer
+
+    def post(self, request):
+        serializer = MarkAttendanceSerializer(data=request.data, context={'request': request})
+        if serializer.is_valid():
+            attendance_records = serializer.save()
+            return ApiResponse.success(
+                data=[AttendanceRelationSerializer(record).data for record in attendance_records],
+                message="Attendance marked successfully",
+                http_status=status.HTTP_200_OK
+            )
+        return ApiResponse.error(
+            http_data=serializer.errors,
+            error="Invalid data provided",
+            http_status=status.HTTP_400_BAD_REQUEST
+        )

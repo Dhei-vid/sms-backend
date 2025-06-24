@@ -31,6 +31,7 @@ class Attendance(models.Model):
         Stakeholder, related_name='stakeholder_attendances', on_delete=models.CASCADE)
 
     class_name = models.CharField(max_length=255)
+    session = models.CharField(max_length=255)
     date = models.DateField(null=True, blank=True, default=datetime.date.today)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES)
     notes = models.TextField(null=True, blank=True)

@@ -2,23 +2,31 @@ from .base_seeder import Seeder
 from users.models import CustomUser
 from django.contrib.auth.hashers import make_password
 from api.helpers import Utils
+from notifications.models import Notification
 
 admin_email = Utils.admin_email
+admin_password = 'admin123'
 
 
 class UserSeeder(Seeder):
     def run(self):
         # Admin user
         if not CustomUser.objects.filter(email=admin_email).exists():
-            CustomUser.objects.create(
+            new_admin = CustomUser.objects.create(
                 email=admin_email,
                 username='admin',
-                password=make_password('admin123'),
+                password=make_password(admin_password),
                 first_name='Admin',
                 last_name='User',
                 role='admin',
                 is_staff=True,
                 is_superuser=True,
+            )
+            Notification.objects.create(
+                title='Welcome to the System',
+                content=f'Your account has been created. Your default password is: {admin_password}',
+                type='success',
+                users=[new_admin.id],
             )
             self.log_success(f'Admin ({admin_email}) user created successfully')
         else:
@@ -145,7 +153,14 @@ class UserSeeder(Seeder):
         if admin_user:
             for user_data in test_users:
                 if not CustomUser.objects.filter(email=user_data['email']).exists():
-                    CustomUser.objects.create(**user_data)
+                    new_user = CustomUser.objects.create(**user_data)
+                    Notification.objects.create(
+                        creator_id=admin_user.id,
+                        title='Welcome to the System',
+                        content=f'Your account has been created. Your default password is: {user_password}',
+                        type='success',
+                        users=[new_user.id],
+                    )
                     self.log_success(f"Created user: {user_data['email']}")
                 else:
                     self.log_warning(f"User already exists: {user_data['email']}")

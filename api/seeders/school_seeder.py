@@ -4,6 +4,8 @@ from api.helpers import Utils
 from schools.models import School
 from stakeholders.models import Stakeholder
 from .user_seeder import UserSeeder
+from django.utils.timezone import make_aware
+from datetime import datetime
 
 admin_email = Utils.admin_email
 
@@ -81,7 +83,7 @@ class SchoolSeeder(Seeder):
                 'qualification': 'Masters in Education',
                 'salary': 50000,
                 'class_assigned': '10B',
-                'date_joined': '2022-02-18'
+                'date_joined': make_aware(datetime.strptime('2022-02-18', '%Y-%m-%d')),
             },
             {
                 'user_id': CustomUser.objects.filter(role='parent').first().id,
@@ -109,7 +111,7 @@ class SchoolSeeder(Seeder):
                 },
                 'position': 'Games Prefect',
                 'class_assigned': '10B',
-                'date_joined': '2022-10-14'
+                'date_joined': make_aware(datetime.strptime('2022-10-14', '%Y-%m-%d')),
             },
             {
                 'user_id': CustomUser.objects.filter(role='vendor').first().id,
