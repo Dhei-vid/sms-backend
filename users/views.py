@@ -16,6 +16,7 @@ from api.filters import QueryFilter
 from schools.models import School
 from stakeholders.models import Stakeholder
 from notifications.models import Notification
+from wallets.models import Wallet
 
 
 # Create your views here.
@@ -124,9 +125,22 @@ class UsersView(ListCreateAPIView):
                             type=data['role'],
                             status='active',
                         )
+
+                        Wallet.objects.create(
+                            creator_id=request.user.id,
+                            user_id=user.id,
+                            school_id=school_id,
+                            currency='NGN',
+                        )
                 else:
                     user = serializer.save(
                         creator_id=request.user.id,  # Set creator directly here
+                    )
+
+                    Wallet.objects.create(
+                        creator_id=request.user.id,
+                        user_id=user.id,
+                        currency='NGN',
                     )
 
                 # Set and hash password properly

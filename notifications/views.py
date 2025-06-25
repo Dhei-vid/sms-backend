@@ -148,8 +148,8 @@ class NotificationDetailView(APIView):
     def delete(self, request, notification_id):
         try:
             ulid_obj = ULID.from_str(notification_id.upper())
-            product = Notification.objects.get(id=str(ulid_obj))
-            product.delete()
+            notification = Notification.objects.get(id=str(ulid_obj))
+            notification.delete()
             return ApiResponse.success(
                 message='Notification Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

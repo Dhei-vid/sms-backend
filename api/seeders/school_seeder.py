@@ -6,6 +6,7 @@ from stakeholders.models import Stakeholder
 from .user_seeder import UserSeeder
 from django.utils.timezone import make_aware
 from datetime import datetime
+from wallets.models import Wallet
 
 admin_email = Utils.admin_email
 
@@ -149,6 +150,12 @@ class SchoolSeeder(Seeder):
             stakeholder = Stakeholder.objects.create(
                 creator_id=admin_user.id,
                 **stakeholder_data
+            )
+            Wallet.objects.create(
+                creator_id=admin_user.id,
+                user_id=stakeholder.user_id,
+                school_id=school.id,
+                currency='NGN',
             )
             created_stakeholders[stakeholder_data['type']] = stakeholder
             self.log_success(f"Created stakeholder: {stakeholder_data['type']}")

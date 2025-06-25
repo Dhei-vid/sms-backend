@@ -88,13 +88,13 @@ class ScheduleDetailView(APIView):
     def get(self, request, schedule_id):
         try:
             ulid_obj = ULID.from_str(schedule_id.upper())
-            notification = Schedule.objects.get(id=str(ulid_obj))
-            if not notification:
+            schedule = Schedule.objects.get(id=str(ulid_obj))
+            if not schedule:
                 return ApiResponse.error(
                     error='Schedule Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
                 )
-            serializer = ScheduleRelationSerializer(notification)
+            serializer = ScheduleRelationSerializer(schedule)
             return ApiResponse.success(
                 data=serializer.data,
                 message='Schedule Retrieved Successfully'
@@ -148,8 +148,8 @@ class ScheduleDetailView(APIView):
     def delete(self, request, schedule_id):
         try:
             ulid_obj = ULID.from_str(schedule_id.upper())
-            product = Schedule.objects.get(id=str(ulid_obj))
-            product.delete()
+            schedule = Schedule.objects.get(id=str(ulid_obj))
+            schedule.delete()
             return ApiResponse.success(
                 message='Schedule Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

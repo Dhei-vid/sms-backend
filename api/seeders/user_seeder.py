@@ -3,6 +3,7 @@ from users.models import CustomUser
 from django.contrib.auth.hashers import make_password
 from api.helpers import Utils
 from notifications.models import Notification
+from wallets.models import Wallet
 
 admin_email = Utils.admin_email
 admin_password = 'admin123'
@@ -27,6 +28,12 @@ class UserSeeder(Seeder):
                 content=f'Your account has been created. Your default password is: {admin_password}',
                 type='success',
                 users=[new_admin.id],
+            )
+
+            Wallet.objects.create(
+                creator_id=new_admin.id,
+                user_id=new_admin.id,
+                currency='NGN',
             )
             self.log_success(f'Admin ({admin_email}) user created successfully')
         else:
