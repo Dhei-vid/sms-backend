@@ -65,6 +65,7 @@ class AttendanceDataSerializer(serializers.Serializer):
     school_id = serializers.CharField()
     stakeholder_id = serializers.CharField()
     status = serializers.ChoiceField(choices=Attendance.STATUS_CHOICES)
+    notes = serializers.CharField(allow_null=True, required=False)  # Allow null or string values
 
     def validate(self, data):
         # Validate stakeholder type
@@ -102,8 +103,9 @@ class MarkAttendanceSerializer(serializers.Serializer):
 
             if attendance:
                 # Update the existing record
-                if attendance.status != record['status']:
+                if attendance.status != record['status'] or attendance.notes != record.get('note'):
                     attendance.status = record['status']
+                    attendance.notes = record.get('notes')  # Update notes field
                     attendance.updated_by_id = self.context['request'].user.id  # Assuming the user is passed in context
                     attendance.save()
                     attendance_records.append(attendance)
@@ -116,7 +118,8 @@ class MarkAttendanceSerializer(serializers.Serializer):
                     class_name=validated_data['class_name'],
                     school_id=record['school_id'],
                     stakeholder_id=record['stakeholder_id'],
-                    status=record['status']
+                    status=record['status'],
+                    notes=record.get('note')  # Set notes field
                 )
                 attendance.save()
                 attendance_records.append(attendance)

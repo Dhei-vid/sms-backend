@@ -61,7 +61,7 @@ class SchoolSeeder(Seeder):
                 'end_date': '2024-04-30',
                 'session': '2022/2023',
             },
-            'classes': ['JSS 1', 'JSS 2', 'JSS 3', 'SSS 1', 'SSS 1 Science', 'SSS 1 Arts/Commercial', 'SSS 2 Science', 'SSS 2 Arts/Commercial', 'SSS 3 Science', 'SSS 3 Arts/Commercial']
+            'classes': ['JSS 1', 'JSS 2', 'JSS 3', 'SSS 1', 'SSS 1 Science', 'SSS 1 Arts/Commercial', 'SSS 2', 'SSS 2 Science', 'SSS 2 Arts/Commercial',  'SSS 3', 'SSS 3 Science', 'SSS 3 Arts/Commercial']
         }
 
         if not School.objects.filter(name=school_data['name'], creator_id=school_data['creator_id']).exists():
