@@ -82,6 +82,17 @@ def validate_term(value):
             raise ValidationError(f'Missing required key in current term: {key}')
 
 
+def validate_classes(value):
+    if not isinstance(value, list):
+        raise ValidationError('Classes must be a list')
+
+    for permission in value:
+        if not isinstance(permission, str):
+            raise ValidationError('Each class must be a string')
+        if not permission.strip():
+            raise ValidationError('Empty class strings are not allowed')
+
+
 class School(models.Model):
     SCHOOL_TYPES = [
         ('secondary', 'Secondary School'),
@@ -133,6 +144,7 @@ class School(models.Model):
     license_number = models.CharField(max_length=100, null=True, blank=True)
     student_capacity = models.IntegerField(null=True, blank=True)
     current_enrollment = models.IntegerField(default=0)
+    classes = models.JSONField(default=list, null=True, blank=True, validators=[validate_classes], help_text='List of classes strings')
 
     subscription = models.JSONField(default=dict, blank=True, validators=[validate_subscription])
     color = models.JSONField(default=dict, blank=True, validators=[validate_colors])
