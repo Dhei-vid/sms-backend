@@ -86,7 +86,8 @@ INSTALLED_APPS = [
     'stakeholders',
     'notifications',
     'schedules',
-    'attendances'
+    'attendances',
+    'wallets'
 ]
 
 MIDDLEWARE = [
