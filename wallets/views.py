@@ -200,7 +200,8 @@ class AccountBalanceView(APIView):
 
     def get(self, request):
         try:
-            wallet = Wallet.objects.get(user_id=str(request.user.id))
+            user_id = request.query_params.get('user_id', request.user.id)
+            wallet = Wallet.objects.get(user_id=str(user_id))
             if not wallet:
                 return ApiResponse.error(
                     error='Wallet Not Found',
@@ -347,11 +348,14 @@ class TransferFundsView(APIView):
                 wallet_id=sender_wallet.id,
             )
 
+            receiver = CustomUser.objects.get(id=receiver_id)
+            sender = CustomUser.objects.get(id=sender_id)
+
             # Send notifications
             Notification.objects.create(
                 creator_id=sender_id,
                 title='Funds Transfer',
-                content=f'You have successfully transferred {sender_wallet.currency} {amount} to user {receiver_id}.',
+                content=f'You have successfully transferred {sender_wallet.currency} {amount} to {receiver.first_name} {receiver.last_name}.',
                 type='info',
                 users=[str(sender_id)],
             )
@@ -359,7 +363,7 @@ class TransferFundsView(APIView):
             Notification.objects.create(
                 creator_id=sender_id,
                 title='Funds Received',
-                content=f'You have received {receiver_wallet.currency} {amount} from user {sender_id}.',
+                content=f'You have received {receiver_wallet.currency} {amount} from {sender.first_name} {sender.last_name}.',
                 type='info',
                 users=[str(receiver_id)],
             )
