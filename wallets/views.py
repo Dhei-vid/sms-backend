@@ -230,8 +230,9 @@ class FundWalletView(APIView):
         try:
             data = request.data.copy()
             amount = data.get('amount')
+            receiver_id = data.get('receiver_id', request.user.id)
 
-            wallet = Wallet.objects.get(user_id=str(request.user.id))
+            wallet = Wallet.objects.get(user_id=str(receiver_id))
             if not wallet:
                 return ApiResponse.error(
                     error='Wallet Not Found',
@@ -254,12 +255,12 @@ class FundWalletView(APIView):
                 title='Transaction Alert',
                 content=f'Your account wallet has been funded with: {wallet.currency} {amount}',
                 type='info',
-                users=[str(request.user.id)],  # Store user ID as a string
+                users=[str(receiver_id)],  # Store user ID as a string
             )
 
             response = Transaction.objects.create(
                 creator_id=request.user.id,
-                receiver_id=request.user.id,
+                receiver_id=receiver_id,
                 payment_type='deposit',
                 payment_method='fund',
                 transaction_type='credit',
