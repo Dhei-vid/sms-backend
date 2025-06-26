@@ -1,0 +1,7 @@
+from django.urls import path
+from .views import TransactionsView, TransactionDetailView
+
+urlpatterns = [
+    path('', TransactionsView.as_view(), name='transactions-list'),
+    path('/<str:transaction_id>', TransactionDetailView.as_view(), name='transaction-detail'),
+]

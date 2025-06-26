@@ -1,0 +1,30 @@
+from django.db import models
+from users.models import CustomUser
+from schools.models import School
+from wallets.models import Wallet
+from api.helpers import ULIDField
+import datetime
+
+
+class Transaction(models.Model):
+    id = ULIDField(primary_key=True, editable=False)
+    creator = models.ForeignKey(CustomUser, related_name='created_transactions', on_delete=models.SET_NULL, null=True)
+    updated_by = models.ForeignKey(CustomUser, related_name='updated_transactions', on_delete=models.SET_NULL, null=True)
+    receiver = models.ForeignKey(CustomUser, related_name='received_transactions', on_delete=models.SET_NULL, null=True)
+    school = models.ForeignKey(School, related_name='transactions', on_delete=models.SET_NULL, null=True)
+    wallet = models.ForeignKey(Wallet, related_name='transactions', on_delete=models.SET_NULL, null=True)
+    payment_type = models.CharField(max_length=15, null=True, blank=True)
+    payment_method = models.CharField(max_length=15, null=True, blank=True)
+    transaction_type = models.CharField(max_length=15, null=True, blank=True)
+    amount = models.IntegerField(blank=False, null=False)
+    method = models.CharField(max_length=15, null=True, blank=True)
+    date = models.DateField(null=True, blank=True, default=datetime.date.today)
+    reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=lambda: f"TXN_{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}")
+    description = models.TextField(max_length=225, null=True, blank=True)
+    category = models.CharField(max_length=15, null=True, blank=True)
+    status = models.CharField(max_length=15, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Transaction {self.id} - {self.amount} {self.payment_type}"
