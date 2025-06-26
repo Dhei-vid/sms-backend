@@ -4,6 +4,11 @@ from schools.models import School
 from wallets.models import Wallet
 from api.helpers import ULIDField
 import datetime
+from django.core.validators import MinValueValidator
+
+
+def generate_reference():
+    return f"TXN-{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
 
 
 class Transaction(models.Model):
@@ -16,10 +21,9 @@ class Transaction(models.Model):
     payment_type = models.CharField(max_length=15, null=True, blank=True)
     payment_method = models.CharField(max_length=15, null=True, blank=True)
     transaction_type = models.CharField(max_length=15, null=True, blank=True)
-    amount = models.IntegerField(blank=False, null=False)
-    method = models.CharField(max_length=15, null=True, blank=True)
+    amount = models.IntegerField(validators=[MinValueValidator(50, "Amount must be a positive integer")])
     date = models.DateField(null=True, blank=True, default=datetime.date.today)
-    reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=lambda: f"TXN_{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}")
+    reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=generate_reference)
     description = models.TextField(max_length=225, null=True, blank=True)
     category = models.CharField(max_length=15, null=True, blank=True)
     status = models.CharField(max_length=15, null=True, blank=True)

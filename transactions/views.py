@@ -15,13 +15,17 @@ from users.models import CustomUser
 from wallets.models import Wallet
 
 
-def verify_ids(request, data):
+def verify_ids(request, data, state='update'):
     school_id = data.get('school_id')
     wallet_id = data.get('wallet_id')
     receiver_id = data.get('receiver_id')
-    creator_id = data.get('creator_id')
 
-    save_params = {'updated_by_id': request.user.id}
+    save_params = {}
+
+    if state == 'create':
+        save_params['creator_id'] = request.user.id
+    else:
+        save_params['updated_by_id'] = request.user.id
 
     if school_id:
         found_school = School.objects.filter(id=school_id).first()
@@ -40,12 +44,6 @@ def verify_ids(request, data):
         if not found_receiver:
             return False, 'Receiver User does not exist'
         save_params['receiver_id'] = receiver_id
-
-    if not creator_id:
-        found_creator = CustomUser.objects.filter(id=creator_id).first()
-        if not found_creator:
-            return False, 'Creator User does not exist'
-        save_params['creator_id'] = creator_id
 
     return True, save_params
 
@@ -104,7 +102,7 @@ class TransactionsView(ListCreateAPIView):
             data = request.data.copy()
             serializer = TransactionBasicSerializer(data=data)
             if serializer.is_valid():
-                is_valid, result = verify_ids(request, data)
+                is_valid, result = verify_ids(request, data, state='create')
                 if not is_valid:
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**result)

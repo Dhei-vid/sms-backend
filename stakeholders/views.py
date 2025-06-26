@@ -14,15 +14,26 @@ from schools.models import School
 from users.models import CustomUser
 
 
-def verify_ids(request, data):
+def verify_ids(request, data, state='update'):
     school_id = data.get('school_id')
     user_id = data.get('user_id')
     guardian_id = data.get('guardian_id')
 
-    if not user_id:
+    if state == 'create' and not user_id:
         return False, 'User ID is required for updating stakeholder'
 
-    save_params = {'updated_by_id': request.user.id, 'user_id': user_id}
+    save_params = {}
+
+    if user_id:
+        found_user = CustomUser.objects.filter(id=user_id).first()
+        if not found_user:
+            return False, 'User does not exist'
+        save_params['user_id'] = user_id
+
+    if state == 'create':
+        save_params['creator_id'] = request.user.id
+    else:
+        save_params['updated_by_id'] = request.user.id
 
     if school_id:
         found_school = School.objects.filter(id=school_id).first()
@@ -77,7 +88,7 @@ class StakeholdersView(ListCreateAPIView):
             data = request.data.copy()
             serializer = StakeholderBasicSerializer(data=data)
             if serializer.is_valid():
-                is_valid, result = verify_ids(request, data)
+                is_valid, result = verify_ids(request, data, state='create')
                 if not is_valid:
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**result)

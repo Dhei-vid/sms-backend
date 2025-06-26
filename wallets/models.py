@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from schools.models import School
 from api.helpers import ULIDField
 from users.models import CustomUser
+from django.core.validators import MinValueValidator
 
 
 class Wallet(models.Model):
@@ -23,7 +24,7 @@ class Wallet(models.Model):
         CustomUser, related_name='user_wallets', on_delete=models.CASCADE
     )
 
-    balance = models.IntegerField(blank=True, null=True, default=0)
+    balance = models.IntegerField(blank=True, null=True, validators=[MinValueValidator(100, "Balance must be a positive integer")], default=0)
     currency = models.CharField(max_length=10, null=True, blank=True, default='USD')
     status = models.CharField(max_length=10, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
