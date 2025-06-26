@@ -26,7 +26,7 @@ class Transaction(models.Model):
     reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=generate_reference)
     description = models.TextField(max_length=225, null=True, blank=True)
     category = models.CharField(max_length=15, null=True, blank=True)
-    status = models.CharField(max_length=15, null=True, blank=True)
+    status = models.CharField(max_length=15, null=True, blank=True, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

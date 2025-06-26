@@ -25,7 +25,7 @@ class Wallet(models.Model):
     )
 
     balance = models.IntegerField(blank=True, null=True, validators=[MinValueValidator(100, "Balance must be a positive integer")], default=0)
-    currency = models.CharField(max_length=10, null=True, blank=True, default='USD')
+    currency = models.CharField(max_length=10, null=True, blank=True, default='NGN')
     status = models.CharField(max_length=10, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

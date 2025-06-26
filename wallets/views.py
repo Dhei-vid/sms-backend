@@ -13,6 +13,9 @@ from api.filters import QueryFilter
 from schools.models import School
 from django.core.exceptions import ValidationError
 from users.models import CustomUser
+from transactions.models import Transaction
+from transactions.serializers import TransactionRelationSerializer
+from notifications.models import Notification
 
 
 # Create your views here.
@@ -204,7 +207,7 @@ class AccountBalanceView(APIView):
                     http_status=status.HTTP_404_NOT_FOUND
                 )
             return ApiResponse.success(
-                data={'balance': wallet.balance, 'currency': wallet.currency},
+                data=WalletRelationSerializer(wallet).data,
                 message='Account Balance Retrieved Successfully'
             )
         except ObjectDoesNotExist:
@@ -226,7 +229,6 @@ class FundWalletView(APIView):
     def post(self, request):
         try:
             data = request.data.copy()
-            wallet_id = data.get('wallet_id')
             amount = data.get('amount')
 
             wallet = Wallet.objects.get(user_id=str(request.user.id))
@@ -246,9 +248,29 @@ class FundWalletView(APIView):
             wallet.balance += amount
             wallet.save()
 
+            # Send Notification to the User
+            Notification.objects.create(
+                creator_id=request.user.id,
+                title='Transaction Alert',
+                content=f'Your account wallet has been funded with: {wallet.currency} {amount}',
+                type='info',
+                users=[str(request.user.id)],  # Store user ID as a string
+            )
+
+            response = Transaction.objects.create(
+                creator_id=request.user.id,
+                receiver_id=request.user.id,
+                payment_type='deposit',
+                payment_method='fund',
+                transaction_type='credit',
+                amount=amount,
+                status='completed',
+                wallet_id=wallet.id,
+            )
+
             return ApiResponse.success(
-                data={'balance': wallet.balance, 'currency': wallet.currency},
-                message='Wallet Funded Successfully'
+                message='Wallet Funded Successfully',
+                data=TransactionRelationSerializer(response).data,
             )
         except ObjectDoesNotExist:
             return ApiResponse.error(
@@ -258,5 +280,100 @@ class FundWalletView(APIView):
         except Exception as error:
             return ApiResponse.error(
                 error=f'Error funding wallet: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class TransferFundsView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data.copy()
+            sender_id = request.user.id
+            receiver_id = data.get('receiver_id')
+            amount = data.get('amount')
+
+            if not receiver_id or not amount:
+                return ApiResponse.error(
+                    error='Receiver ID and amount are required.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if amount <= 0:
+                return ApiResponse.error(
+                    error='Amount must be greater than 0.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            sender_wallet = Wallet.objects.filter(user_id=sender_id).first()
+            receiver_wallet = Wallet.objects.filter(user_id=receiver_id).first()
+
+            if not sender_wallet:
+                return ApiResponse.error(
+                    error='Sender wallet not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            if not receiver_wallet:
+                return ApiResponse.error(
+                    error='Receiver wallet not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            if sender_wallet.balance < amount:
+                return ApiResponse.error(
+                    error='Insufficient balance in sender\'s wallet.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Perform the transfer
+            sender_wallet.balance -= amount
+            receiver_wallet.balance += amount
+            sender_wallet.save()
+            receiver_wallet.save()
+
+            # Create transaction record
+            transaction = Transaction.objects.create(
+                creator_id=sender_id,
+                receiver_id=receiver_id,
+                payment_type='transfer',
+                payment_method='wallet',
+                transaction_type='debit',
+                amount=amount,
+                status='completed',
+                wallet_id=sender_wallet.id,
+            )
+
+            # Send notifications
+            Notification.objects.create(
+                creator_id=sender_id,
+                title='Funds Transfer',
+                content=f'You have successfully transferred {sender_wallet.currency} {amount} to user {receiver_id}.',
+                type='info',
+                users=[str(sender_id)],
+            )
+
+            Notification.objects.create(
+                creator_id=sender_id,
+                title='Funds Received',
+                content=f'You have received {receiver_wallet.currency} {amount} from user {sender_id}.',
+                type='info',
+                users=[str(receiver_id)],
+            )
+
+            return ApiResponse.success(
+                message='Funds transferred successfully.',
+                data=TransactionRelationSerializer(transaction).data,
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Wallet not found.',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error transferring funds: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
