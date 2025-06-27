@@ -264,10 +264,11 @@ class FundWalletView(APIView):
                 receiver_id=receiver_id,
                 payment_type='deposit',
                 payment_method='fund',
-                transaction_type='credit',
                 amount=amount,
                 status='completed',
                 wallet_id=wallet.id,
+                transaction_type='income',
+                description='Internal Wallet Funding'
             )
 
             return ApiResponse.success(
@@ -340,12 +341,13 @@ class TransferFundsView(APIView):
             transaction = Transaction.objects.create(
                 creator_id=sender_id,
                 receiver_id=receiver_id,
-                payment_type='transfer',
-                payment_method='wallet',
-                transaction_type='debit',
+                payment_type='payment',
+                payment_method='wallet transfer',
                 amount=amount,
                 status='completed',
                 wallet_id=sender_wallet.id,
+                transaction_type='expense',
+                description='Internal Wallet Transfer'
             )
 
             receiver = CustomUser.objects.get(id=receiver_id)

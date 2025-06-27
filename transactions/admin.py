@@ -10,6 +10,7 @@ class TransactionAdmin(admin.ModelAdmin):
         'receiver',
         'amount',
         'payment_type',
+        'currency',
         'status',
         'date',
     )
