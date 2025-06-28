@@ -13,6 +13,8 @@ from api.filters import QueryFilter
 from schools.models import School
 from users.models import CustomUser
 from wallets.models import Wallet
+from django.db import transaction as db_transaction
+from transactions.services import PaymentService
 
 
 def verify_ids(request, data, state='update'):
@@ -196,4 +198,116 @@ class TransactionDetailView(APIView):
             return ApiResponse.error(
                 error=f'Error deleting transaction: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class PaymentView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data
+            amount = data.get("amount")
+            school_id = data.get("school_id")
+            payment_gateway = data.get("payment_gateway", "paystack")
+            payment_type = data.get("payment_type", "payment")
+
+            if not amount or not school_id:
+                return ApiResponse.error(
+                    error="Amount and school_id are required.",
+                    http_status=400
+                )
+
+            school = School.objects.filter(id=school_id).first()
+            if not school:
+                return ApiResponse.error(
+                    error="School not found.",
+                    http_status=404
+                )
+
+            # Initialize Payload
+            payload = {
+                "email": request.user.email,
+                "amount": int(amount * 100),  # Convert to kobo
+                # "reference": f"TXN-{request.user.id}-{school_id}",
+                "payment_gateway": payment_gateway,
+            }
+            payment_service = PaymentService()
+            payment_response = payment_service.initialize_transaction(payload)
+
+            # Save transaction in the database
+            transaction = {
+                'creator_id': request.user.id,
+                'school': school.id,
+                # 'receiver_id': receiver_id,
+                'payment_type': payment_type,
+                'payment_method': 'online',
+                'amount': amount,
+                # 'wallet_id': sender_wallet.id,
+                'transaction_type': 'income',
+                'description': f'{payment_gateway} payment initialization',
+                'reference': payment_response["data"]["reference"],
+                'status': "pending",
+                'channel': payment_gateway,
+                'authorization_url': payment_response["data"]["authorization_url"],
+                'access_code': payment_response["data"]["access_code"],
+            }
+            # Transaction.objects.create(transaction)
+
+            return ApiResponse.success(
+                message="Transaction initialized successfully.",
+                # data={
+                #     "authorization_url": paystack_response["data"]["authorization_url"],
+                #     "transaction_id": transaction.id,
+                # },
+                data=transaction,
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f"Error initializing payment: {str(error)}",
+                http_status=500
+            )
+
+    def patch(self, request, transaction_id):
+        try:
+            transaction = Transaction.objects.filter(id=transaction_id).first()
+            if not transaction:
+                return ApiResponse.error(
+                    error="Transaction not found.",
+                    http_status=404
+                )
+
+            paystack_service = PaymentService()
+            paystack_response = paystack_service.verify_transaction(transaction.reference)
+
+            if paystack_response["data"]["status"] == "success":
+                with db_transaction.atomic():
+                    transaction.status = "completed"
+                    transaction.save()
+
+                    # Wire transfer to school's bank details
+                    school = transaction.school
+                    if not school.bank_account or not school.bank_name:
+                        return ApiResponse.error(
+                            error="School bank details are missing.",
+                            http_status=400
+                        )
+
+                    # Simulate wire transfer (replace with actual implementation)
+                    # Example: WireTransferService.transfer(amount, school.bank_account, school.bank_name)
+
+                return ApiResponse.success(
+                    message="Transaction completed successfully.",
+                    data={"transaction_id": transaction.id},
+                )
+            else:
+                return ApiResponse.error(
+                    error="Transaction verification failed.",
+                    http_status=400
+                )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f"Error completing payment: {str(error)}",
+                http_status=500
             )

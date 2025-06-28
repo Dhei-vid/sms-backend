@@ -35,7 +35,7 @@ class TransactionAdmin(admin.ModelAdmin):
         ('Transaction Details', {
             'fields': (
                 'id', 'amount', 'payment_type', 'payment_method',
-                'transaction_type', 'date', 'reference',
+                'transaction_type', 'date', 'reference', 'channel',
                 'description', 'category', 'status',
             )
         }),
