@@ -210,58 +210,66 @@ class PaymentView(APIView):
             data = request.data
             amount = data.get("amount")
             school_id = data.get("school_id")
+            receiver_id = data.get("receiver_id")
+            sender_id = data.get("sender_id", request.user.id)
             payment_gateway = data.get("payment_gateway", "paystack")
             payment_type = data.get("payment_type", "payment")
 
-            if not amount or not school_id:
+            if not amount or amount < 100:
                 return ApiResponse.error(
-                    error="Amount and school_id are required.",
+                    error="Amount should be a minimum of 100.",
                     http_status=400
                 )
 
+            transaction = {
+                'creator_id': request.user.id,
+                'payment_type': payment_type,
+                'payment_method': 'online',
+                'amount': amount,
+                'transaction_type': 'income',
+                'description': f'{payment_gateway} payment initialization',
+                'status': "pending",
+                'channel': payment_gateway
+            }
+
+            if not sender_id:
+                sender_id = request.user.id
+
+            sender = CustomUser.objects.filter(id=sender_id).first()
+            sender_wallet = Wallet.objects.filter(user_id=sender.id).first()
+
+            if sender_wallet:
+                transaction['wallet_id'] = sender_wallet.id
+
+            if receiver_id:
+                transaction['receiver_id'] = receiver_id
+
+            if not school_id:
+                school_id = request.user.school_id
+
             school = School.objects.filter(id=school_id).first()
-            if not school:
-                return ApiResponse.error(
-                    error="School not found.",
-                    http_status=404
-                )
+            if school:
+                transaction['school_id'] = school.id
 
             # Initialize Payload
             payload = {
-                "email": request.user.email,
+                "email": sender.email,
                 "amount": int(amount * 100),  # Convert to kobo
-                # "reference": f"TXN-{request.user.id}-{school_id}",
                 "payment_gateway": payment_gateway,
             }
             payment_service = PaymentService()
             payment_response = payment_service.initialize_transaction(payload)
 
+            transaction['reference'] = payment_response["data"]["reference"]
+            transaction['authorization_url'] = payment_response["data"]["authorization_url"]
+            transaction['access_code'] = payment_response["data"]["access_code"]
+
             # Save transaction in the database
-            transaction = {
-                'creator_id': request.user.id,
-                'school': school.id,
-                # 'receiver_id': receiver_id,
-                'payment_type': payment_type,
-                'payment_method': 'online',
-                'amount': amount,
-                # 'wallet_id': sender_wallet.id,
-                'transaction_type': 'income',
-                'description': f'{payment_gateway} payment initialization',
-                'reference': payment_response["data"]["reference"],
-                'status': "pending",
-                'channel': payment_gateway,
-                'authorization_url': payment_response["data"]["authorization_url"],
-                'access_code': payment_response["data"]["access_code"],
-            }
-            # Transaction.objects.create(transaction)
+            transaction_record = Transaction.objects.create(**transaction)
 
             return ApiResponse.success(
                 message="Transaction initialized successfully.",
-                # data={
-                #     "authorization_url": paystack_response["data"]["authorization_url"],
-                #     "transaction_id": transaction.id,
-                # },
-                data=transaction,
+                data=TransactionRelationSerializer(transaction_record).data,
             )
         except Exception as error:
             return ApiResponse.error(
@@ -269,7 +277,7 @@ class PaymentView(APIView):
                 http_status=500
             )
 
-    def patch(self, request, transaction_id):
+    def put(self, request, transaction_id):
         try:
             transaction = Transaction.objects.filter(id=transaction_id).first()
             if not transaction:

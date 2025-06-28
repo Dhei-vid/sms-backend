@@ -8,7 +8,7 @@ class PaymentService:
     def __init__(self):
         self.secret_key = settings.PAYSTACK_SECRET_KEY
         self.paystack_headers = {
-            "Authorization": self.secret_key,  # Ensure correct format
+            "Authorization": f'Bearer {self.secret_key}',  # Ensure correct format
             "Content-Type": "application/json",
         }
 
