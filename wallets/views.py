@@ -232,6 +232,8 @@ class FundWalletView(APIView):
             data = request.data.copy()
             amount = data.get('amount')
             receiver_id = data.get('receiver_id', request.user.id)
+            if not receiver_id:
+                receiver_id = request.user.id
 
             wallet = Wallet.objects.get(user_id=str(receiver_id))
             if not wallet:
@@ -294,9 +296,12 @@ class TransferFundsView(APIView):
     def post(self, request):
         try:
             data = request.data.copy()
-            sender_id = request.user.id
+            sender_id = data.get('sender_id', request.user.id)
             receiver_id = data.get('receiver_id')
             amount = data.get('amount')
+
+            if not sender_id:
+                sender_id = request.user.id
 
             if not receiver_id or not amount:
                 return ApiResponse.error(
@@ -342,7 +347,7 @@ class TransferFundsView(APIView):
                 creator_id=sender_id,
                 receiver_id=receiver_id,
                 payment_type='payment',
-                payment_method='wallet transfer',
+                payment_method='transfer',
                 amount=amount,
                 status='completed',
                 wallet_id=sender_wallet.id,

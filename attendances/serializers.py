@@ -119,7 +119,7 @@ class MarkAttendanceSerializer(serializers.Serializer):
                     school_id=record['school_id'],
                     stakeholder_id=record['stakeholder_id'],
                     status=record['status'],
-                    notes=record.get('note')  # Set notes field
+                    notes=record.get('notes')  # Set notes field
                 )
                 attendance.save()
                 attendance_records.append(attendance)
