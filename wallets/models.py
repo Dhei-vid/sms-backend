@@ -4,6 +4,7 @@ from schools.models import School
 from api.helpers import ULIDField
 from users.models import CustomUser
 from django.core.validators import MinValueValidator
+from decimal import Decimal
 
 
 class Wallet(models.Model):
@@ -24,7 +25,7 @@ class Wallet(models.Model):
         CustomUser, related_name='user_wallets', on_delete=models.CASCADE
     )
 
-    balance = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, validators=[MinValueValidator(100.00, "Amount must be a positive integer")], default=0.00)
+    balance = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, validators=[MinValueValidator(Decimal(100.00), "Amount must be a positive integer")], default=0.00)
     currency = models.CharField(max_length=10, null=True, blank=True, default='NGN')
     status = models.CharField(max_length=10, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

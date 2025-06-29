@@ -289,9 +289,10 @@ class PaymentCallbackView(APIView):
             reference = request.query_params.get('reference')
             transaction_id = request.query_params.get('transaction_id')
             query_status = request.query_params.get('status ')
-            return ApiResponse.success(
-                data={'transaction_id': transaction_id, 'status': query_status}
-            )
+            tx_ref = request.query_params.get('tx_ref ')
+            data = {'transaction_id': transaction_id, 'status': query_status, 'tx_ref': tx_ref}
+            print(f'Callback Response: {data}')
+            return HttpResponseRedirect(f'{frontend_url}/verify-payment?reference=null')
             payment_service = PaymentService()
             response = payment_service.verify_paystack_transaction(reference)
             if response:

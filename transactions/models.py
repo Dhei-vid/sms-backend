@@ -5,6 +5,7 @@ from wallets.models import Wallet
 from api.helpers import ULIDField
 import datetime
 from django.core.validators import MinValueValidator
+from decimal import Decimal
 
 
 def generate_reference():
@@ -24,7 +25,7 @@ class Transaction(models.Model):
     authorization_url = models.CharField(max_length=100, null=True, blank=True)
     access_code = models.CharField(max_length=50, null=True, blank=True)
     transaction_type = models.CharField(max_length=15, null=True, blank=True)
-    amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(50.00, "Amount must be a positive integer")])
+    amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal(50.00), "Amount must be a positive integer")])
     date = models.DateField(null=True, blank=True, default=datetime.date.today)
     reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=generate_reference)
     description = models.TextField(max_length=225, null=True, blank=True)
