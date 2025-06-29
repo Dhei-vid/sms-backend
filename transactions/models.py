@@ -21,7 +21,7 @@ class Transaction(models.Model):
     payment_type = models.CharField(max_length=15, null=True, blank=True)
     payment_method = models.CharField(max_length=15, null=True, blank=True)
     channel = models.CharField(max_length=15, null=True, blank=True)
-    authorization_url = models.CharField(max_length=50, null=True, blank=True)
+    authorization_url = models.CharField(max_length=100, null=True, blank=True)
     access_code = models.CharField(max_length=50, null=True, blank=True)
     transaction_type = models.CharField(max_length=15, null=True, blank=True)
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(50.00, "Amount must be a positive integer")])

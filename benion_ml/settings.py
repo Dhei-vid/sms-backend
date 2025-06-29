@@ -40,7 +40,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8080",
     'https://benion-ml-api.onrender.com',
     'https://lovable.dev',
-    'https://253d-102-91-103-70.ngrok-free.app'
+    'https://ce0e-197-210-53-148.ngrok-free.app'
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
@@ -49,7 +49,7 @@ ALLOWED_HOSTS = [
     "lovable.dev",
     "localhost",
     "127.0.0.1",
-    '253d-102-91-103-70.ngrok-free.app'
+    'ce0e-197-210-53-148.ngrok-free.app'
 ]
 
 CORS_ALLOW_HEADERS = [
@@ -253,6 +253,9 @@ APPEND_SLASH = False
 
 # Payment
 PAYSTACK_BASE_URL = os.getenv('PAYSTACK_BASE_URL')
-PAYSTACK_SECRET_KEY = os.getenv('BENION_TECH_TEST_SECRET_KEY')
+PAYSTACK_SECRET_KEY = os.getenv('BENION_TECH_TEST_PAYSTACK_SECRET_KEY')
+FLUTTERWAVE_BASE_URL = os.getenv('FLUTTERWAVE_BASE_URL')
+FLUTTERWAVE_SECRET_KEY = os.getenv('BENION_TECH_TEST_SECRET_FLUTTERWAVE_KEY')
 
 FRONTEND_URL = os.getenv('FRONTEND_URL')
+APP_URL = os.getenv('APP_URL')

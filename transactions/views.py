@@ -283,10 +283,15 @@ class PaymentView(APIView):
             )
 
 
-class PaystackCallbackView(APIView):
+class PaymentCallbackView(APIView):
     def get(self, request):
         try:
             reference = request.query_params.get('reference')
+            transaction_id = request.query_params.get('transaction_id')
+            query_status = request.query_params.get('status ')
+            return ApiResponse.success(
+                data={'transaction_id': transaction_id, 'status': query_status}
+            )
             payment_service = PaymentService()
             response = payment_service.verify_paystack_transaction(reference)
             if response:
