@@ -13,8 +13,13 @@ from api.filters import QueryFilter
 from schools.models import School
 from users.models import CustomUser
 from wallets.models import Wallet
-from django.db import transaction as db_transaction
 from transactions.services import PaymentService
+from django.http import HttpResponseRedirect
+from django.conf import settings
+from notifications.models import Notification
+from decimal import Decimal
+
+frontend_url = settings.FRONTEND_URL
 
 
 def verify_ids(request, data, state='update'):
@@ -277,45 +282,71 @@ class PaymentView(APIView):
                 http_status=500
             )
 
-    def put(self, request, transaction_id):
+
+class PaystackCallbackView(APIView):
+    def get(self, request):
         try:
-            transaction = Transaction.objects.filter(id=transaction_id).first()
-            if not transaction:
-                return ApiResponse.error(
-                    error="Transaction not found.",
-                    http_status=404
-                )
-
-            paystack_service = PaymentService()
-            paystack_response = paystack_service.verify_transaction(transaction.reference)
-
-            if paystack_response["data"]["status"] == "success":
-                with db_transaction.atomic():
-                    transaction.status = "completed"
+            reference = request.query_params.get('reference')
+            payment_service = PaymentService()
+            response = payment_service.verify_paystack_transaction(reference)
+            if response:
+                # print(f"Transaction verification response: {response}")
+                transaction = Transaction.objects.filter(reference=reference).first()
+                actual_amount = response.get('data', {}).get('amount', 0) / 100  # Convert kobo to naira
+                actual_currency = response.get('data', {}).get('currency', 'NGN')
+                if transaction:
+                    transaction.status = 'completed'
+                    transaction.amount = actual_amount
+                    transaction.currency = actual_currency
                     transaction.save()
+                    wallet_user_id = transaction.receiver_id
+                    if not wallet_user_id:
+                        wallet_user_id = transaction.creator_id
+                    wallet = Wallet.objects.filter(user_id=wallet_user_id).first()
+                    if transaction.payment_type == 'deposit' and wallet:
+                        wallet.balance += Decimal(actual_amount)
+                        wallet.save()
 
-                    # Wire transfer to school's bank details
-                    school = transaction.school
-                    if not school.bank_account or not school.bank_name:
-                        return ApiResponse.error(
-                            error="School bank details are missing.",
-                            http_status=400
+                        # Send notifications
+                        Notification.objects.create(
+                            creator_id=transaction.creator_id,
+                            title='Deposit Acknowledgment',
+                            content=f"Your wallet has been credited with {actual_currency} {Decimal(actual_amount)} from transaction {transaction.reference}.",
+                            type='success',
+                            users=[str(wallet_user_id)],
                         )
 
-                    # Simulate wire transfer (replace with actual implementation)
-                    # Example: WireTransferService.transfer(amount, school.bank_account, school.bank_name)
+                    return HttpResponseRedirect(f'{frontend_url}/verify-payment?reference={reference}')
+        except Exception as error:
+            print(f"Error verifying transaction: {str(error)}")
+            return HttpResponseRedirect(f'{frontend_url}/verify-payment?reference=null')
 
-                return ApiResponse.success(
-                    message="Transaction completed successfully.",
-                    data={"transaction_id": transaction.id},
-                )
-            else:
+    def post(self, request):
+        try:
+            data = request.data
+            reference = data.get("reference")
+            if not reference:
                 return ApiResponse.error(
-                    error="Transaction verification failed.",
+                    error=f"Transaction Reference is required.",
                     http_status=400
                 )
+            transaction = Transaction.objects.filter(reference=reference).first()
+            if not transaction:
+                return ApiResponse.error(
+                    error=f"Transaction with reference {reference} not found.",
+                    http_status=404
+                )
+            if transaction.status != "completed":
+                return ApiResponse.error(
+                    error="Transaction is not completed yet.",
+                    http_status=400
+                )
+            return ApiResponse.success(
+                message="Transaction verified successfully.",
+                data=TransactionRelationSerializer(transaction).data,
+            )
         except Exception as error:
             return ApiResponse.error(
-                error=f"Error completing payment: {str(error)}",
+                error=f"Error verifying transaction: {str(error)}",
                 http_status=500
             )
