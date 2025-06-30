@@ -14,6 +14,7 @@ urlpatterns = [
     path('attendances', include('attendances.urls')),
     path('wallets', include('wallets.urls')),
     path('transactions', include('transactions.urls')),
+    path('subscriptions', include('subscriptions.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
     path('auth/forgot-password', ForgotPasswordView.as_view(), name='forgot-password'),

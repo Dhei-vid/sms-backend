@@ -3,10 +3,12 @@ from users.models import CustomUser
 from api.helpers import Utils
 from schools.models import School
 from stakeholders.models import Stakeholder
-from .user_seeder import UserSeeder
 from django.utils.timezone import make_aware
 from datetime import datetime
 from wallets.models import Wallet
+from subscriptions.models import Subscription
+import datetime as default_datetime
+from dateutil.relativedelta import relativedelta
 
 admin_email = Utils.admin_email
 
@@ -17,6 +19,147 @@ class SchoolSeeder(Seeder):
         if not admin_user:
             self.log_warning('Admin user not found')
             return
+
+        # Create subscription
+        subscription_data = [
+            {
+                'plan': 'Basic Mini',
+                'cost': '50000.00',
+                'total_students': 100,
+                'total_teachers': 10,
+                'total_users': 110,
+                'duration': 1,
+                'features': [
+                    'Up to 100 students', 'Basic features', 'Email support'
+                ],
+                'description': 'Up to 100 students, 10 teachers',
+                'discount': 2500,
+                'status': 'available',
+            },
+            {
+                'plan': 'Basic',
+                'cost': '200000.00',
+                'total_students': 100,
+                'total_teachers': 10,
+                'total_users': 110,
+                'duration': 4,
+                'features': [
+                    'Up to 100 students', 'Basic features', 'Email support'
+                ],
+                'description': 'Up to 100 students, 10 teachers',
+                'discount': 7500,
+                'status': 'available',
+            },
+            {
+                'plan': 'Basic Max',
+                'cost': '600000.00',
+                'total_students': 100,
+                'total_teachers': 10,
+                'total_users': 110,
+                'duration': 12,
+                'features': [
+                    'Up to 100 students', 'Basic features', 'Email support'
+                ],
+                'description': 'Up to 100 students, 10 teachers',
+                'discount': 15000,
+                'status': 'available',
+            },
+            {
+                'plan': 'Premium Mini',
+                'cost': '150000.00',
+                'total_students': 1000,
+                'total_teachers': 100,
+                'total_users': 1500,
+                'duration': 1,
+                'features': [
+                    'Unlimited students', 'Advanced features', 'Premium support'
+                ],
+                'description': 'Up to 1000 students, 50 teachers',
+                'discount': 7500,
+                'status': 'available',
+            },
+            {
+                'plan': 'Premium',
+                'cost': '600000.00',
+                'total_students': 1000,
+                'total_teachers': 100,
+                'total_users': 1500,
+                'duration': 4,
+                'features': [
+                    'Unlimited students', 'Advanced features', 'Premium support'
+                ],
+                'description': 'Up to 1000 students, 50 teachers',
+                'discount': 15000,
+                'status': 'available',
+            },
+            {
+                'plan': 'Premium Max',
+                'cost': '1800000.00',
+                'total_students': 1000,
+                'total_teachers': 100,
+                'total_users': 1500,
+                'duration': 12,
+                'features': [
+                    'Unlimited students', 'Advanced features', 'Premium support'
+                ],
+                'description': 'Up to 1000 students, 50 teachers',
+                'discount': 20000,
+                'status': 'available',
+            },
+            {
+                'plan': 'Standard Mini',
+                "cost": "100000.00",
+                "total_students": 500,
+                "total_teachers": 25,
+                "total_users": 525,
+                "duration": 1,
+                "features": [
+                    'Up to 500 students', 'Standard features', 'Priority support'
+                ],
+                "description": 'Up to 500 students, 25 teachers',
+                "discount": 5000,
+                "status": "available",
+            },
+            {
+                'plan': 'Standard',
+                "cost": "400000.00",
+                "total_students": 500,
+                "total_teachers": 25,
+                "total_users": 525,
+                "duration": 4,
+                "features": [
+                    'Up to 500 students', 'Standard features', 'Priority support'
+                ],
+                "description": 'Up to 500 students, 25 teachers',
+                "discount": 7500,
+                "status": "available",
+            },
+            {
+                'plan': 'Standard Max',
+                "cost": "1200000.00",
+                "total_students": 500,
+                "total_teachers": 25,
+                "total_users": 525,
+                "duration": 12,
+                "features": [
+                    'Up to 500 students', 'Standard features', 'Priority support'
+                ],
+                "description": 'Up to 500 students, 25 teachers',
+                "discount": 10000,
+                "status": "available",
+            }
+        ]
+
+        for subscription_data in subscription_data:
+            found_subscription = Subscription.objects.filter(plan=subscription_data['plan']).exists()
+            if not found_subscription:
+                Subscription.objects.create(
+                    creator_id=admin_user.id,
+                    **subscription_data
+                )
+                self.log_success(f"Created subscription: {subscription_data['plan']}")
+            else:
+                self.log_warning(f"Subscription: {subscription_data['plan']} already exist")
 
         # Create school
         school_data = {
@@ -34,9 +177,9 @@ class SchoolSeeder(Seeder):
             'student_capacity': 1000,
             'current_enrollment': 750,
             'subscription': {
-                'plan': 'standard',
-                'start_date': '2024-01-01T00:00:00Z',
-                'end_date': '2024-12-31T23:59:59Z',
+                'plan': 'Premium Max',
+                'start_date': default_datetime.datetime.now(),
+                'end_date': (default_datetime.datetime.now() + relativedelta(months=4)).date(),
                 'status': 'active'
             },
             'color': {
@@ -147,29 +290,36 @@ class SchoolSeeder(Seeder):
 
         created_stakeholders = {}
         for stakeholder_data in test_stakeholders:
-            stakeholder = Stakeholder.objects.create(
-                creator_id=admin_user.id,
-                **stakeholder_data
-            )
-            Wallet.objects.create(
-                creator_id=admin_user.id,
-                user_id=stakeholder.user_id,
-                school_id=school.id,
-                currency='NGN',
-            )
-            created_stakeholders[stakeholder_data['type']] = stakeholder
-            self.log_success(f"Created stakeholder: {stakeholder_data['type']}")
+            if not Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).exists():
+                stakeholder = Stakeholder.objects.create(
+                    creator_id=admin_user.id,
+                    **stakeholder_data
+                )
+                created_stakeholders[stakeholder_data['type']] = stakeholder
+                self.log_success(f"Created stakeholder: {stakeholder_data['type']}")
 
-        # Link student to parent
-        student_stakeholder = created_stakeholders['student']
-        parent_stakeholder = created_stakeholders['parent']
+                # Link student to parent
+                student_stakeholder = created_stakeholders['student']
+                parent_stakeholder = created_stakeholders['parent']
 
-        # Update parent's children array
-        parent_stakeholder.children = [student_stakeholder.id]
-        parent_stakeholder.save()
+                # Update parent's children array
+                parent_stakeholder.children = [student_stakeholder.id]
+                parent_stakeholder.save()
 
-        # Update student's guardian
-        student_stakeholder.guardian = parent_stakeholder
-        student_stakeholder.save()
+                # Update student's guardian
+                student_stakeholder.guardian = parent_stakeholder
+                student_stakeholder.save()
+            else:
+                stakeholder = Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).first()
+                self.log_warning(f"Stakeholder ({stakeholder_data['type']}) already exists")
+            if not Wallet.objects.filter(user_id=stakeholder.user_id).exists():
+                Wallet.objects.create(
+                    creator_id=admin_user.id,
+                    user_id=stakeholder.user_id,
+                    school_id=school.id,
+                    currency='NGN',
+                )
+            else:
+                self.log_warning(f"Wallet for user ({stakeholder.type}) already exists")
 
         self.log_success("Completed school and stakeholder seeding")

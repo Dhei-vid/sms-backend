@@ -54,7 +54,7 @@ class UsersView(ListCreateAPIView):
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
-                data={'data': serializer.data},
+                data=serializer.data,
                 message='Users Retrieved Successfully'
             )
 

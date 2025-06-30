@@ -12,7 +12,7 @@ class SchoolAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ('Basic Information', {
-            'fields': ('name', 'type', 'motto', 'address', 'phone', 'email', 'website', 'status')
+            'fields': ('name', 'type', 'motto', 'address', 'phone', 'email', 'website', 'discount', 'status')
         }),
         ('School Details', {
             'fields': ('established_date', 'accreditation_number', 'license_number',

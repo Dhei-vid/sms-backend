@@ -89,7 +89,7 @@ class TransactionsView(ListCreateAPIView):
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
-                data={'data': serializer.data},
+                data=serializer.data,
                 message='Transaction Retrieved Successfully'
             )
 
@@ -285,19 +285,28 @@ class PaymentView(APIView):
 
 class PaymentCallbackView(APIView):
     def get(self, request):
-        try:
-            reference = request.query_params.get('reference')
-            transaction_id = request.query_params.get('transaction_id')
-            query_status = request.query_params.get('status ')
-            tx_ref = request.query_params.get('tx_ref ')
-            data = {'transaction_id': transaction_id, 'status': query_status, 'tx_ref': tx_ref}
-            print(f'Callback Response: {data}')
+        reference = request.query_params.get('reference')
+        transaction_id = request.query_params.get('transaction_id')
+        query_status = request.query_params.get('status')
+        tx_ref = request.query_params.get('tx_ref ')
+        data = {
+            'transaction_id': transaction_id,
+            'status': query_status,
+            'tx_ref': tx_ref,
+            'reference': reference
+        }
+        print(f'Callback Response: {data}')
+        transaction = Transaction.objects.filter(reference=reference).first()
+        if not transaction:
+            print(f"Transaction not found.")
             return HttpResponseRedirect(f'{frontend_url}/verify-payment?reference=null')
+        transaction.status = 'failed'
+        transaction.save()
+        try:
             payment_service = PaymentService()
             response = payment_service.verify_paystack_transaction(reference)
             if response:
                 # print(f"Transaction verification response: {response}")
-                transaction = Transaction.objects.filter(reference=reference).first()
                 actual_amount = response.get('data', {}).get('amount', 0) / 100  # Convert kobo to naira
                 actual_currency = response.get('data', {}).get('currency', 'NGN')
                 if transaction:

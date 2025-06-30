@@ -136,6 +136,7 @@ class School(models.Model):
     phone = models.CharField(max_length=20)
     email = models.EmailField()
     website = models.URLField(null=True, blank=True)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     status = models.CharField(max_length=20, null=True, blank=True)
 
     # Additional School Information

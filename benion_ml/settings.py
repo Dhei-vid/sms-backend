@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     'attendances',
     'wallets',
     'transactions',
+    'subscriptions',
 ]
 
 MIDDLEWARE = [
