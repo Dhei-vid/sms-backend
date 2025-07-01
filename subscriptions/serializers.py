@@ -34,8 +34,8 @@ class SubscriptionRelationSerializer(serializers.ModelSerializer):
         model = Subscription
         fields = [
             'id',
-            'creator',
-            'updated_by',
+            'creator_id',
+            'updated_by_id',
             'plan',
             'cost',
             'total_students',
@@ -46,6 +46,8 @@ class SubscriptionRelationSerializer(serializers.ModelSerializer):
             'description',
             'discount',
             'status',
+            'creator',
+            'updated_by',
             'created_at',
             'updated_at'
         ]

@@ -16,6 +16,9 @@ from users.models import CustomUser
 from transactions.models import Transaction
 from transactions.serializers import TransactionRelationSerializer
 from notifications.models import Notification
+from subscriptions.models import Subscription
+import datetime as default_datetime
+from dateutil.relativedelta import relativedelta
 
 
 # Create your views here.
@@ -387,5 +390,116 @@ class TransferFundsView(APIView):
         except Exception as error:
             return ApiResponse.error(
                 error=f'Error transferring funds: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class MakePaymentView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data.copy()
+            payer_id = data.get('user_id', request.user.id)
+            amount = data.get('amount')
+            school_id = data.get('school_id')
+            duration = data.get('duration')
+            payment_type = data.get('payment_type')
+            subscription_id = data.get('subscription_id')
+
+            transaction = {
+                'creator_id': request.user.id,
+                'payment_method': 'manual',
+            }
+
+            if not payment_type:
+                payment_type = 'subscription'
+            transaction['payment_type'] = payment_type
+            transaction['description'] = f'Payment for {payment_type}'
+
+            if not payer_id:
+                payer_id = request.user.id
+            transaction['creator_id'] = payer_id
+
+            payer = CustomUser.objects.filter(id=payer_id).first()
+            if not payer:
+                return ApiResponse.error(
+                    error='Payer not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            if not duration or duration not in [1, 4, 12]:
+                return ApiResponse.error(
+                    error='Duration is required and must be in number of months either 1, 4, or 12.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if not amount or amount < 100:
+                return ApiResponse.error(
+                    error='Amount must not be less than 100.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+            transaction['amount'] = amount
+
+            payer_wallet = Wallet.objects.filter(user_id=payer_id).first()
+
+            if not payer_wallet:
+                return ApiResponse.error(
+                    error='Sender wallet not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            if payer.role != 'admin' and payer_wallet.balance < amount:
+                return ApiResponse.error(
+                    error='Insufficient balance in payer\'s wallet.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+            transaction['wallet_id'] = payer_wallet.id
+
+            if payment_type == 'subscription':
+                school = School.objects.filter(id=school_id).first()
+                if not school:
+                    return ApiResponse.error(
+                        error='School not found for subscription payment.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                transaction['school_id'] = school_id
+                subscription = Subscription.objects.filter(id=subscription_id).first()
+                if not subscription:
+                    return ApiResponse.error(
+                        error='Subscription not found for payment.',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                school.subscription = {
+                    'plan': subscription.plan,
+                    'start_date': default_datetime.datetime.now(),
+                    'end_date': (default_datetime.datetime.now() + relativedelta(months=duration)).date(),
+                    'status': subscription.status,
+                }
+                if payer.role != 'admin':
+                    payer_wallet.balance -= amount
+                    payer_wallet.save()
+                school.save()
+                transaction['status'] = 'completed'
+
+            # Create transaction record
+            transaction_record = Transaction.objects.create(**transaction)
+
+            # Send notifications
+            Notification.objects.create(
+                creator_id=request.user.id,
+                title='Funds Transfer',
+                content=f'You have successfully made a payment of {payer_wallet.currency} {amount} for {payment_type}.',
+                type='info',
+                users=[str(payer_id)],
+            )
+
+            return ApiResponse.success(
+                message=f'Payment {payment_type} made successfully.',
+                data=TransactionRelationSerializer(transaction_record).data,
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error making payments: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
