@@ -411,6 +411,7 @@ class MakePaymentView(APIView):
             transaction = {
                 'creator_id': request.user.id,
                 'payment_method': 'manual',
+                'transaction_type': 'expense',
             }
 
             if not payment_type:
@@ -446,7 +447,7 @@ class MakePaymentView(APIView):
 
             if not payer_wallet:
                 return ApiResponse.error(
-                    error='Sender wallet not found.',
+                    error='Payer wallet not found.',
                     http_status=status.HTTP_404_NOT_FOUND
                 )
             if payer.role != 'admin' and payer_wallet.balance < amount:
@@ -472,8 +473,8 @@ class MakePaymentView(APIView):
                     )
                 school.subscription = {
                     'plan': subscription.plan,
-                    'start_date': default_datetime.datetime.now(),
-                    'end_date': (default_datetime.datetime.now() + relativedelta(months=duration)).date(),
+                    'start_date': default_datetime.datetime.now().isoformat(),
+                    'end_date': (default_datetime.datetime.now() + relativedelta(months=duration)).date().isoformat(),
                     'status': subscription.status,
                 }
                 if payer.role != 'admin':
@@ -488,7 +489,7 @@ class MakePaymentView(APIView):
             # Send notifications
             Notification.objects.create(
                 creator_id=request.user.id,
-                title='Funds Transfer',
+                title='Payment Alert',
                 content=f'You have successfully made a payment of {payer_wallet.currency} {amount} for {payment_type}.',
                 type='info',
                 users=[str(payer_id)],
