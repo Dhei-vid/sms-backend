@@ -36,7 +36,7 @@ class SchoolAdmin(admin.ModelAdmin):
         }),
         ('System', {
             'fields': ('is_active', 'creator', 'updated_by', 'created_at', 'updated_at'),
-            'classes': ('collapse',)
+            'classes': ('collapse',), 'subjects': ('collapse',)
         })
     )
 

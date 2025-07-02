@@ -4,9 +4,10 @@ from django.contrib.auth.hashers import make_password
 from api.helpers import Utils
 from notifications.models import Notification
 from wallets.models import Wallet
+from django.conf import settings
 
 admin_email = Utils.admin_email
-admin_password = 'admin123'
+admin_password = settings.ADMIN_PASSWORD
 
 
 class UserSeeder(Seeder):
@@ -41,7 +42,7 @@ class UserSeeder(Seeder):
 
         # Regular users
         admin_user = CustomUser.objects.get(email=admin_email)
-        user_password = 'password123'
+        user_password = settings.USER_PASSWORD
         test_users = [
             {
                 'email': 'bernard.iorver28@gmail.com',
@@ -53,7 +54,8 @@ class UserSeeder(Seeder):
                 'is_staff': True,
                 'is_superuser': True,
                 'username': 'benion',
-                'gender': 'male'
+                'gender': 'male',
+                'profile_image_url': 'https://firebasestorage.googleapis.com/v0/b/benion-database.appspot.com/o/others%2FBenion%20Snapchat%20Profile%20Photo.jpg?alt=media&token=76ef8fea-dd09-4baa-b542-df4404a250b6" alt="Profile" className="w-3/4 h-3/4 rounded-full',
             },
             {
                 'email': 'john@example.com',

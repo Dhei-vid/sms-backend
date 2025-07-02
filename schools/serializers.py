@@ -33,6 +33,7 @@ class SchoolBasicSerializer(serializers.ModelSerializer):
             'linkedin_url',
             'is_active',
             'classes',
+            'subjects',
             'status',
             'created_at',
             'updated_at'
@@ -73,6 +74,7 @@ class SchoolRelationSerializer(serializers.ModelSerializer):
             'linkedin_url',
             'is_active',
             'classes',
+            'subjects',
             'status',
             'creator',
             'updated_by',
