@@ -92,6 +92,7 @@ INSTALLED_APPS = [
     'wallets',
     'transactions',
     'subscriptions',
+    'results',
 ]
 
 MIDDLEWARE = [
