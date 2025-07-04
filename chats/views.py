@@ -18,7 +18,7 @@ from adrf.views import APIView as AsyncAPIView
 from users.models import CustomUser
 import uuid
 
-embedding_service = EmbeddingService()
+# embedding_service = EmbeddingService() # Here
 chat_service = ChatService()
 
 
@@ -259,14 +259,14 @@ class ChatPostView(AsyncAPIView):
 
                 # Inside ChatPostView.post method
                 embedded_context = None
-                if use_embedded_data:
-                    similar_docs = await embedding_service.similarity_search(message)
+                # if use_embedded_data: # Here
+                    # similar_docs = await embedding_service.similarity_search(message) # Here
                     # print(f"Similar Docs: {similar_docs}")
-                    if similar_docs['success'] and similar_docs['data'] and len(similar_docs['data']) > 0:
-                        embedded_context = similar_docs['data'][0]['content']
-                    else:
+                    # if similar_docs['success'] and similar_docs['data'] and len(similar_docs['data']) > 0: # Here
+                    #     embedded_context = similar_docs['data'][0]['content'] # Here
+                    # else: # Here
                         # Handle empty results gracefully
-                        embedded_context = None
+                        # embedded_context = None # Here
 
                 # Get AI response
                 ai_response = await chat_service.send_chat(
@@ -489,7 +489,7 @@ class EmbeddingView(AsyncAPIView):
         results = []
 
         try:
-            await embedding_service.clear_collection()
+            # await embedding_service.clear_collection() # Here
             if not os.path.exists(data_folder):
                 return await ApiResponse.async_error(
                     error='Data folder not found',
@@ -525,10 +525,10 @@ class EmbeddingView(AsyncAPIView):
             for file_name in files_to_process:
                 file_path = os.path.join(data_folder, file_name)
                 # result = await embedding_service.process_file_path(file_path)
-                result = await embedding_service.process_file_path_optimize(file_path)
-                print(f"Processing file: {file_name}, Result: {result}")
-                if result['success']:
-                    results.append(result['data'])
+                # result = await embedding_service.process_file_path_optimize(file_path) # Here
+                # print(f"Processing file: {file_name}, Result: {result}") # Here
+                # if result['success']: # Here
+                #     results.append(result['data']) # Here
 
             return await ApiResponse.async_success(
                 message=f'Processed {len(results)} files',
@@ -543,25 +543,27 @@ class EmbeddingView(AsyncAPIView):
 
     async def get(self, request):
         """Handle GET request to delete ChromaDB directory"""
-        try:
-            result = await embedding_service.delete_chroma_db()
-
-            if result['success']:
-                return await ApiResponse.async_success(
-                    message=result['message'],
-                    data=result['data']
-                )
-            else:
-                return await ApiResponse.async_error(
-                    error=result['message'],
-                    data=result['data'],
-                    http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
-                )
-
-        except Exception as e:
-            return await ApiResponse.async_error(
-                error=f'Error handling ChromaDB deletion: {str(e)}',
-                data=None,
-                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+        # Start
+        # try:
+        #     result = await embedding_service.delete_chroma_db()
+        #
+        #     if result['success']:
+        #         return await ApiResponse.async_success(
+        #             message=result['message'],
+        #             data=result['data']
+        #         )
+        #     else:
+        #         return await ApiResponse.async_error(
+        #             error=result['message'],
+        #             data=result['data'],
+        #             http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        #         )
+        #
+        # except Exception as e:
+        #     return await ApiResponse.async_error(
+        #         error=f'Error handling ChromaDB deletion: {str(e)}',
+        #         data=None,
+        #         http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        #     )
+        # End
 
