@@ -67,7 +67,6 @@ class SubjectResultSerializer(serializers.ModelSerializer):
 class ExamResultSerializer(serializers.ModelSerializer):
     subject_results = SubjectResultSerializer(many=True)
     student_id = serializers.CharField(write_only=True)
-    parent_id = serializers.CharField(write_only=True, required=False)
 
     class Meta:
         model = ExamResult
@@ -76,7 +75,6 @@ class ExamResultSerializer(serializers.ModelSerializer):
             'creator_id',
             'updated_by_id',
             'student_id',
-            'parent_id',
             'exam_id',
             'term',
             'session',
@@ -95,7 +93,6 @@ class ExamResultSerializer(serializers.ModelSerializer):
         ]
         extra_kwargs = {
             'student': {'read_only': True},
-            'parent': {'read_only': True},
             'creator': {'read_only': True},
             'updated_by': {'read_only': True},
         }
@@ -119,15 +116,6 @@ class ExamResultSerializer(serializers.ModelSerializer):
             data['student'] = student
         except ObjectDoesNotExist:
             raise serializers.ValidationError({'student_id': 'Invalid student ID or not a student.'})
-
-        # Validate and map `parent_id` to `parent` (if provided)
-        parent_id = data.get('parent_id')
-        if parent_id:
-            try:
-                parent = Stakeholder.objects.get(id=parent_id, type='parent')
-                data['parent'] = parent
-            except ObjectDoesNotExist:
-                raise serializers.ValidationError({'parent_id': 'Invalid parent ID or not a parent.'})
 
         return super().to_internal_value(data)
 

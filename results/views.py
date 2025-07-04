@@ -93,25 +93,29 @@ class RecordExamResultView(APIView):
         exam_results = data.get('results')
         successful_results = []
 
-        # Check if exam_results is empty or None
         if not exam_results:
             return ApiResponse.error(
                 http_status=status.HTTP_400_BAD_REQUEST,
                 error='No exam results provided'
             )
+        # print(f'Received {len(exam_results)} exam results for recording')
 
         for result in exam_results:
             try:
+                # print(f'Recording exam result: {result}')
                 serializer = ExamResultSerializer(data=result, context={'request': request})
                 if serializer.is_valid():
-                    serializer.save(creator=request.user)
+                    saved_result = serializer.save(creator=request.user)
+                    # print(f'Exam result saved: {saved_result}')
                     successful_results.append(serializer.data)
+                else:
+                    print(f'Serializer errors: {serializer.errors}')
             except Exception as e:
                 print(f'Record exam result error: {str(e)}')
 
+        # print(f'Successfully recorded {len(successful_results)} exam results out of {len(exam_results)} attempts')
         return ApiResponse.success(
             data=successful_results,
             message='Exam results recorded successfully',
             http_status=status.HTTP_201_CREATED
         )
-
