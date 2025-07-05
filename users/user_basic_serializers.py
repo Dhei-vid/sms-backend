@@ -21,6 +21,8 @@ class UserInBasicSerializer(serializers.ModelSerializer):
             'is_staff',
             'is_superuser',
             'role',
+            'phone',
+            'address',
             'profile_image_url',
             'profile_image_public_id',
             'language_preference',

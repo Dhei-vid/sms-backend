@@ -42,7 +42,7 @@ from .models import CustomUser
 
 @admin.register(CustomUser)
 class CustomUserAdmin(admin.ModelAdmin):
-    list_display = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'status', 'is_active')
+    list_display = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'phone',  'address', 'status', 'is_active')
     list_filter = ('role', 'status', 'gender', 'is_active', 'date_joined')
     search_fields = ('username', 'email', 'first_name', 'last_name')
     readonly_fields = ('id', 'date_joined', 'updated_at')
@@ -50,7 +50,7 @@ class CustomUserAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ('Personal Info', {
-            'fields': ('username', 'password', 'email', 'first_name', 'last_name', 'birthday', 'gender')
+            'fields': ('username', 'password', 'email', 'first_name', 'last_name', 'birthday', 'gender', 'phone', 'address',)
         }),
         ('Status & Role', {
             'fields': ('role', 'status', 'is_active', 'is_staff', 'is_superuser')
@@ -79,7 +79,7 @@ class CustomUserAdmin(admin.ModelAdmin):
         (None, {
             'classes': ('wide',),
             'fields': (
-                'username', 'password', 'email', 'first_name', 'last_name',
+                'username', 'password', 'email', 'first_name', 'last_name', 'phone', 'address',
                 'role', 'status', 'gender', 'birthday', 'groups', 'user_permissions'
             )
         }),

@@ -82,6 +82,9 @@ class CustomUser(AbstractUser):
         default='user'
     )
 
+    phone = models.CharField(max_length=20, null=True, blank=True)
+    address = models.CharField(max_length=500, null=True, blank=True)
+
     # status: CharField with choices. AbstractUser has `is_active` (Boolean),
     # but schema has 'active'/'suspended'. We can add this field separately.
     # Or, you could potentially override `is_active` logic if preferred,
