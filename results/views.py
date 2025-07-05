@@ -88,6 +88,9 @@ class ExamResultDetailView(APIView):
 
 
 class RecordExamResultView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
     def post(self, request):
         data = request.data.copy()
         exam_results = data.get('results')

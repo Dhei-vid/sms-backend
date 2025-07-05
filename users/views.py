@@ -17,6 +17,9 @@ from schools.models import School
 from stakeholders.models import Stakeholder
 from notifications.models import Notification
 from wallets.models import Wallet
+from django.conf import settings
+
+bulk_default_password = settings.USER_PASSWORD
 
 
 # Create your views here.
@@ -290,5 +293,91 @@ class UserDetailView(APIView):
             )
 
 
+class BulkUsersAddView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
 
+    def post(self, request):
+        data = request.data.copy()
+        users = data.get('users')
+        school_id = data.get('school_id')
+        successful_results = []
 
+        if not users:
+            return ApiResponse.error(
+                http_status=status.HTTP_400_BAD_REQUEST,
+                error='No users provided'
+            )
+        # print(f'Received {len(users)} users for recording')
+
+        for user in users:
+            try:
+                # print(f'Recording user: {record}')
+                found_user = CustomUser.objects.filter(email=user['email']).first()
+                if found_user:
+                    serializer = UserBasicSerializer(found_user, data=user, partial=True)
+                    if serializer.is_valid():
+                        saved_result = serializer.save(updated_by_id=request.user.id)
+                        # print(f'User updated: {saved_result}')
+                        successful_results.append(serializer.data)
+                    else:
+                        print(f'Update serializer errors: {serializer.errors}')
+                else:
+                    record = user
+                    found_school = School.objects.filter(id=school_id).first()
+                    if found_school:
+                        record['school_id'] = school_id
+                    serializer = UserBasicSerializer(data=record)
+                    if serializer.is_valid():
+                        saved_result = serializer.save(creator_id=request.user.id)
+                        # Set and hash password properly
+                        saved_result.set_password(bulk_default_password)
+                        saved_result.save()
+                        # print(f'User saved: {saved_result}')
+                        successful_results.append(serializer.data)
+                        if user['role'] == 'student' or user['role'] == 'parent' or user['role'] == 'teacher' or user[
+                            'role'] == 'staff' or user['role'] == 'vendor':
+                            if found_school:
+                                Stakeholder.objects.create(
+                                    user_id=saved_result.id,
+                                    creator_id=request.user.id,
+                                    school_id=found_school.id,
+                                    type=user['role'],
+                                    status='active',
+                                )
+
+                                Wallet.objects.create(
+                                    creator_id=request.user.id,
+                                    user_id=saved_result.id,
+                                    school_id=found_school.id,
+                                    currency='NGN',
+                                )
+                        else:
+                            Wallet.objects.create(
+                                creator_id=request.user.id,
+                                user_id=saved_result.id,
+                                currency='NGN',
+                            )
+
+                            # Send notification to user
+                            Notification.objects.create(
+                                creator_id=request.user.id,
+                                title='Welcome to the System',
+                                content=f'Your account has been created. Your default password is: {bulk_default_password}',
+                                type='info',
+                                users=[str(saved_result.id)],  # Store user ID as a string
+                            )
+
+                            # Send welcome email with password
+                            # Utils.send_password_email(user, 'bulk_default_password')
+                    else:
+                        print(f'Create serializer errors: {serializer.errors}')
+            except Exception as e:
+                print(f'User result error: {str(e)}')
+
+        # print(f'Successfully recorded {len(successful_results)} users out of {len(users)} attempts')
+        return ApiResponse.success(
+            data=successful_results,
+            message='Users recorded successfully',
+            http_status=status.HTTP_201_CREATED
+        )

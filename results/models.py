@@ -3,6 +3,8 @@ from stakeholders.models import Stakeholder
 from users.models import CustomUser
 from api.helpers import ULIDField
 
+grade_choices = [('A+', 'A+'), ('A', 'A'), ('B', 'B'), ('C', 'C'), ('D', 'D'), ('E', 'E'), ('F', 'F')]
+
 
 class SubjectResult(models.Model):
     id = ULIDField(primary_key=True, editable=False)
@@ -10,8 +12,10 @@ class SubjectResult(models.Model):
     teacher = models.ForeignKey(Stakeholder, on_delete=models.SET_NULL, null=True, related_name='subject_results')
     class_score = models.FloatField()
     exam_score = models.FloatField()
+    first_ca = models.FloatField(null=True, blank=True, default=0)
+    second_ca = models.FloatField(null=True, blank=True, default=0)
     total_score = models.FloatField()
-    grade = models.CharField(max_length=1, choices=[('A', 'A'), ('B', 'B'), ('C', 'C'), ('D', 'D'), ('E', 'E'), ('F', 'F')])
+    grade = models.CharField(max_length=2, choices=grade_choices)
     remarks = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
