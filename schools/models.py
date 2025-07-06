@@ -3,6 +3,7 @@ from api.helpers import ULIDField
 from users.models import CustomUser
 from django.core.exceptions import ValidationError
 from datetime import datetime
+from subscriptions.models import Subscription
 
 
 # Create your models here.
@@ -17,9 +18,12 @@ def validate_subscription(value):
             raise ValidationError(f'Missing required key: {key}')
 
     # Validate plan
-    valid_plans = [choice[0] for choice in School.SUBSCRIPTION_PLANS]
-    if value['plan'] and value['plan'] not in valid_plans:
-        raise ValidationError(f'Invalid plan. Must be one of: {", ".join(valid_plans)}')
+    found_subscription = Subscription.objects.filter(plan=value['plan']).first()
+    # valid_plans = [choice[0] for choice in School.SUBSCRIPTION_PLANS]
+    # if value['plan'] and value['plan'] not in valid_plans:
+    #     raise ValidationError(f'Invalid plan. Must be one of: {", ".join(valid_plans)}')
+    if value['plan'] and not found_subscription:
+        raise ValidationError(f'Subscription does not exist')
 
     # Validate dates
     try:
@@ -40,10 +44,10 @@ def validate_colors(value):
     if not isinstance(value, dict):
         raise ValidationError('Colors must be a dictionary')
 
-    required_keys = ['primary', 'secondary', 'tertiary', 'accent']
-    for key in required_keys:
-        if key not in value:
-            raise ValidationError(f'Missing required key: {key}')
+    # required_keys = ['primary', 'secondary', 'tertiary', 'accent']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key: {key}')
 
     for key, color in value.items():
         if color and not isinstance(color, str):
@@ -56,10 +60,10 @@ def validate_logo(value):
     if not isinstance(value, dict):
         raise ValidationError('Logo must be a dictionary')
 
-    required_keys = ['image_url', 'image_public_id', 'svg']
-    for key in required_keys:
-        if key not in value:
-            raise ValidationError(f'Missing required key: {key}')
+    # required_keys = ['image_url', 'image_public_id', 'svg']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key: {key}')
 
     if value['image_url'] and not isinstance(value['image_url'], str):
         raise ValidationError('image_url must be a string')
@@ -159,10 +163,10 @@ class School(models.Model):
     classes = models.JSONField(default=list, null=True, blank=True, validators=[validate_classes], help_text='List of classes strings')
     subjects = models.JSONField(default=list, null=True, blank=True, validators=[validate_subjects], help_text='List of subjects strings')
 
-    subscription = models.JSONField(default=dict, blank=True, validators=[validate_subscription])
-    color = models.JSONField(default=dict, blank=True, validators=[validate_colors])
-    logo = models.JSONField(default=dict, blank=True, validators=[validate_logo])
-    term = models.JSONField(default=dict, blank=True, validators=[validate_term])
+    subscription = models.JSONField(default=dict, null=True, blank=True, validators=[validate_subscription])
+    color = models.JSONField(default=dict, null=True, blank=True, validators=[validate_colors])
+    logo = models.JSONField(default=dict, null=True, blank=True, validators=[validate_logo])
+    term = models.JSONField(default=dict, null=True, blank=True, validators=[validate_term])
 
     # Social Media
     facebook_url = models.URLField(null=True, blank=True)
