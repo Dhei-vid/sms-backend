@@ -21,8 +21,8 @@ class Wallet(models.Model):
         CustomUser, related_name='updated_wallets', on_delete=models.SET_NULL, null=True
     )
 
-    user = models.ForeignKey(
-        CustomUser, related_name='user_wallets', on_delete=models.CASCADE
+    user = models.OneToOneField(
+        CustomUser, related_name='user_wallets', unique=True, on_delete=models.CASCADE
     )
 
     balance = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, validators=[MinValueValidator(Decimal(100.00), "Amount must be a positive integer")], default=0.00)

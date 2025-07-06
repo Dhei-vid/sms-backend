@@ -44,10 +44,10 @@ def validate_colors(value):
     if not isinstance(value, dict):
         raise ValidationError('Colors must be a dictionary')
 
-    # required_keys = ['primary', 'secondary', 'tertiary', 'accent']
-    # for key in required_keys:
-    #     if key not in value:
-    #         raise ValidationError(f'Missing required key: {key}')
+    required_keys = ['primary', 'secondary', 'tertiary', 'accent']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
 
     for key, color in value.items():
         if color and not isinstance(color, str):

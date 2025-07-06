@@ -4,10 +4,9 @@ from api.helpers import Utils
 from schools.models import School
 from stakeholders.models import Stakeholder
 from django.utils.timezone import make_aware
-from datetime import datetime
 from wallets.models import Wallet
 from subscriptions.models import Subscription
-import datetime as default_datetime
+from datetime import datetime
 from dateutil.relativedelta import relativedelta
 
 admin_email = Utils.admin_email
@@ -178,8 +177,8 @@ class SchoolSeeder(Seeder):
             'current_enrollment': 750,
             'subscription': {
                 'plan': 'Premium Max',
-                'start_date': default_datetime.datetime.now(),
-                'end_date': (default_datetime.datetime.now() + relativedelta(months=4)).date(),
+                'start_date': datetime.now().isoformat(),  # Convert to ISO 8601 string
+                'end_date': (datetime.now() + relativedelta(months=4)).date().isoformat(),  # Convert to ISO 8601 string
                 'status': 'active'
             },
             'color': {
@@ -290,28 +289,32 @@ class SchoolSeeder(Seeder):
 
         created_stakeholders = {}
         for stakeholder_data in test_stakeholders:
-            if not Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).exists():
-                stakeholder = Stakeholder.objects.create(
-                    creator_id=admin_user.id,
-                    **stakeholder_data
-                )
-                created_stakeholders[stakeholder_data['type']] = stakeholder
-                self.log_success(f"Created stakeholder: {stakeholder_data['type']}")
+            try:
+                if not Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).exists():
+                    stakeholder = Stakeholder.objects.create(
+                        creator_id=admin_user.id,
+                        **stakeholder_data
+                    )
+                    created_stakeholders[stakeholder_data['type']] = stakeholder
+                    self.log_success(f"Created stakeholder: {stakeholder_data['type']}")
 
-                # Link student to parent
-                student_stakeholder = created_stakeholders['student']
-                parent_stakeholder = created_stakeholders['parent']
+                    # Link student to parent
+                    student_stakeholder = created_stakeholders['student']
+                    parent_stakeholder = created_stakeholders['parent']
 
-                # Update parent's children array
-                parent_stakeholder.children = [student_stakeholder.id]
-                parent_stakeholder.save()
+                    # Update parent's children array
+                    parent_stakeholder.children = [student_stakeholder.id]
+                    parent_stakeholder.save()
 
-                # Update student's guardian
-                student_stakeholder.guardian = parent_stakeholder
-                student_stakeholder.save()
-            else:
-                stakeholder = Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).first()
-                self.log_warning(f"Stakeholder ({stakeholder_data['type']}) already exists")
+                    # Update student's guardian
+                    student_stakeholder.guardian = parent_stakeholder
+                    student_stakeholder.save()
+                else:
+                    stakeholder = Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).first()
+                    self.log_warning(f"Stakeholder ({stakeholder_data['type']}) already exists")
+            except Exception as e:
+                self.log_warning(f"Error creating stakeholder ({stakeholder_data['type']}): {str(e)}")
+                continue
             if not Wallet.objects.filter(user_id=stakeholder.user_id).exists():
                 Wallet.objects.create(
                     creator_id=admin_user.id,

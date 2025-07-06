@@ -58,6 +58,16 @@ def validate_school_fees(value):
             raise ValidationError(f'Missing required key: {key}')
 
 
+def validate_hostel(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Hostel must be a dictionary')
+
+    required_keys = ['name', 'room', 'amount_paid', 'date_assigned']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
+
+
 def validate_children(value):
     if not isinstance(value, list):
         raise ValidationError('Children must be a list')
@@ -90,39 +100,40 @@ class Stakeholder(models.Model):
     ]
 
     id = ULIDField(primary_key=True)
-    user = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='user_stakeholders')
+    user = models.OneToOneField('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='user_stakeholders')
     creator = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='created_stakeholders')
     updated_by = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='updated_stakeholders')
     guardian = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependent_students')
     school = models.ForeignKey('schools.School', on_delete=models.CASCADE, null=True, blank=True)
     type = models.CharField(max_length=10, choices=STAKEHOLDER_TYPES)
-    phone = models.CharField(max_length=15)
+    phone = models.CharField(max_length=15, null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
 
     # Teacher specific fields
-    position = models.CharField(max_length=100, blank=True)
+    position = models.CharField(max_length=100, null=True, blank=True)
     subjects = models.JSONField(default=list, blank=True, validators=[validate_subjects])
-    class_assigned = models.CharField(max_length=50, blank=True)
-    qualification = models.CharField(max_length=100, blank=True)
+    class_assigned = models.CharField(max_length=50, null=True, blank=True)
+    qualification = models.CharField(max_length=100, null=True, blank=True)
     salary = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    admission_number = models.CharField(max_length=100, blank=True)
-    school_fees = models.JSONField(default=dict, blank=True, validators=[validate_school_fees])
+    admission_number = models.CharField(max_length=100, null=True, blank=True)
+    school_fees = models.JSONField(default=dict, null=True, blank=True, validators=[validate_school_fees])
+    hostel = models.JSONField(default=dict, null=True, blank=True, validators=[validate_hostel])
 
     # Vendor specific fields
-    business = models.CharField(max_length=100, blank=True)
+    business = models.CharField(max_length=100, null=True, blank=True)
     services = models.JSONField(default=list, blank=True, validators=[validate_services])
     contracts = models.JSONField(default=list, blank=True, validators=[validate_contracts])
 
     # Student specific fields
-    grade = models.CharField(max_length=50, blank=True)
+    grade = models.CharField(max_length=50, null=True, blank=True)
     age = models.PositiveIntegerField(null=True, blank=True)
-    performance = models.JSONField(default=dict, blank=True, validators=[validate_performance])
+    performance = models.JSONField(default=dict, blank=True, null=True, validators=[validate_performance])
 
     # Parent specific fields
     children = models.JSONField(default=list, blank=True, validators=[validate_children])
-    relationship_to_student = models.CharField(max_length=50, blank=True)
-    occupation = models.CharField(max_length=100, blank=True)
-    address = models.TextField(blank=True)
+    relationship_to_student = models.CharField(max_length=50, null=True, blank=True)
+    occupation = models.CharField(max_length=100, null=True, blank=True)
+    address = models.TextField(null=True, blank=True)
 
     # Timestamp fields
     date_joined = models.DateTimeField(null=True, blank=True, default=timezone.now)
