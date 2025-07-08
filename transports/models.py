@@ -44,7 +44,7 @@ class Transport(models.Model):
     id = ULIDField(primary_key=True, editable=False)
     creator = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, related_name='created_buses')
     updated_by = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, related_name='updated_buses')
-    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='buses')
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='school_buses')
     driver = models.ForeignKey(Stakeholder, on_delete=models.SET_NULL, null=True, related_name='driven_buses')
     number = models.CharField(max_length=50)
     route = models.TextField(max_length=100, null=True, blank=True)

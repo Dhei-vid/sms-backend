@@ -3,6 +3,8 @@ from api.seeders.user_seeder import UserSeeder
 from api.seeders.product_seeder import ProductSeeder
 from api.seeders.school_seeder import SchoolSeeder
 from api.seeders.schedule_seeder import ScheduleSeeder
+from api.seeders.subscription_seeder import SubscriptionSeeder
+from api.seeders.welfare_seeder import WelfareSeeder
 # Import other seeders here
 
 
@@ -21,8 +23,10 @@ class Command(BaseCommand):
         seeders = {
             'users': UserSeeder,
             'products': ProductSeeder,
+            'subscriptions': SubscriptionSeeder,
             'schools': SchoolSeeder,
             'schedules': ScheduleSeeder,
+            'welfare': WelfareSeeder,  # Uncomment if you have a WelfareSeeder
             # Add other seeders here
         }
 

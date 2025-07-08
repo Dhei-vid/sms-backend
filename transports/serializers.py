@@ -62,27 +62,22 @@ class TransportRelationSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'creator', 'updated_by', 'school', 'driver',  'creator_id', 'updated_by_id', 'created_at', 'updated_at']
 
     def get_assignees_details(self, obj):
-        # print("Debug: Entering get_assignees method")  # Log entry into the method
         try:
             if not hasattr(obj, 'assignees'):
-                # print("Debug: 'obj' has no attribute 'assignees'")
                 return None
 
             assignees = obj.assignees
             if not isinstance(assignees, list):
-                # print("Debug: 'assignees' is not a list")
                 return None
 
             result = []
             for item in assignees:
-                # print("Debug: Processing item:", item)  # Log each item
                 stakeholder_id = item.get('stakeholder_id')
                 stakeholder = None
                 if stakeholder_id:
                     try:
                         stakeholder = Stakeholder.objects.get(id=stakeholder_id)
                     except ObjectDoesNotExist:
-                        # print(f"Debug: Stakeholder with id {stakeholder_id} does not exist")
                         stakeholder = None
 
                 result.append({
@@ -90,8 +85,6 @@ class TransportRelationSerializer(serializers.ModelSerializer):
                     'seat': item.get('seat'),
                     'stakeholder': StakeholderBasicSerializer(stakeholder).data if stakeholder else None,
                 })
-
-            # print("Debug: Final assignees list:", result)  # Log the final result
             return result
         except Exception as e:
             print("Debug: Exception occurred:", str(e))

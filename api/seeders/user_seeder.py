@@ -155,7 +155,27 @@ class UserSeeder(Seeder):
                 'role': 'staff',
                 'creator_id': admin_user.id,
                 'username': 'sarahstaff',
-                'gender': 'female'
+                'gender': 'female',
+            },
+            {
+                'email': 'michaelstaff@test.com',
+                'password': make_password(user_password),
+                'first_name': 'Michael',
+                'last_name': 'Driver',
+                'role': 'staff',
+                'creator_id': admin_user.id,
+                'username': 'michaelstaff',
+                'gender': 'male',
+            },
+            {
+                'email': 'emilystaff@test.com',
+                'password': make_password(user_password),
+                'first_name': 'Emily',
+                'last_name': 'Warden',
+                'role': 'staff',
+                'creator_id': admin_user.id,
+                'username': 'emilystaff',
+                'gender': 'female',
             }
         ]
 

@@ -95,6 +95,7 @@ INSTALLED_APPS = [
     'results',
     'contact_us',
     'transports',
+    'hostels',
 ]
 
 MIDDLEWARE = [
