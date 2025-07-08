@@ -31,10 +31,6 @@ class WelfareSeeder(Seeder):
                 'assignees': [
                     {
                         'stakeholder_id': Stakeholder.objects.filter(type='student').first().id,
-                        'room': 'Zam Room 1',
-                    },
-                    {
-                        'stakeholder_id': Stakeholder.objects.filter(type='student').last().id,
                         'room': 'Zam Room 6',
                     }
                 ],
@@ -64,10 +60,6 @@ class WelfareSeeder(Seeder):
                         {
                             'stakeholder_id': Stakeholder.objects.filter(type='teacher').first().id,
                             'seat': 'Seat 2',
-                        },
-                        {
-                            'stakeholder_id': Stakeholder.objects.filter(type='student').last().id,
-                            'room': 'Seat 4',
                         },
                         {
                             'stakeholder_id': Stakeholder.objects.filter(type='student').first().id,

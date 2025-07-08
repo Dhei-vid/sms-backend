@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from .models import Hostel
 from users.serializers import UserBasicSerializer
-from stakeholders.serializers import StakeholderBasicSerializer
+from stakeholders.serializers import StakeholderRelationSerializer
 from schools.serializers import SchoolBasicSerializer
 from stakeholders.models import Stakeholder
 from django.core.exceptions import ObjectDoesNotExist
@@ -34,7 +34,7 @@ class HostelRelationSerializer(serializers.ModelSerializer):
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
     school = SchoolBasicSerializer(read_only=True)
-    warden = StakeholderBasicSerializer(read_only=True)
+    warden = StakeholderRelationSerializer(read_only=True)
     assignees_details = SerializerMethodField()  # U
     """
     Serializer for the CustomUser model.
@@ -85,7 +85,7 @@ class HostelRelationSerializer(serializers.ModelSerializer):
                 result.append({
                     'stakeholder_id': stakeholder_id,
                     'room': item.get('room'),
-                    'stakeholder': StakeholderBasicSerializer(stakeholder).data if stakeholder else None,
+                    'stakeholder': StakeholderRelationSerializer(stakeholder).data if stakeholder else None,
                 })
             return result
         except Exception as e:
