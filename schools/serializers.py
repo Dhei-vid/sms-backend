@@ -4,6 +4,7 @@ from users.user_basic_serializers import UserInBasicSerializer
 from subscriptions.models import Subscription
 from django.core.exceptions import ObjectDoesNotExist
 from subscriptions.serializers import SubscriptionBasicSerializer
+from rest_framework.fields import SerializerMethodField
 
 
 class SchoolBasicSerializer(serializers.ModelSerializer):
@@ -47,7 +48,7 @@ class SchoolBasicSerializer(serializers.ModelSerializer):
 class SchoolRelationSerializer(serializers.ModelSerializer):
     creator = UserInBasicSerializer(read_only=True)
     updated_by = UserInBasicSerializer(read_only=True)
-    subscription = serializers.SerializerMethodField()
+    subscription_details = SerializerMethodField()
 
     class Meta:
         model = School
@@ -70,6 +71,7 @@ class SchoolRelationSerializer(serializers.ModelSerializer):
             'student_capacity',
             'current_enrollment',
             'subscription',
+            'subscription_details',
             'color',
             'logo',
             'facebook_url',
@@ -87,7 +89,7 @@ class SchoolRelationSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
-    def get_subscription(self, obj):
+    def get_subscription_details(self, obj):
         try:
             subscription = Subscription.objects.get(id=obj.subscription.get('subscription_id'))
             return {

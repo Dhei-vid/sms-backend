@@ -17,6 +17,7 @@ urlpatterns = [
     path('transactions', include('transactions.urls')),
     path('subscriptions', include('subscriptions.urls')),
     path('results', include('results.urls')),
+    path('transports', include('transports.urls')),
     path('contact-us', include('contact_us.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),

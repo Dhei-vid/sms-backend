@@ -104,7 +104,7 @@ class Stakeholder(models.Model):
     creator = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='created_stakeholders')
     updated_by = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='updated_stakeholders')
     guardian = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependent_students')
-    school = models.ForeignKey('schools.School', on_delete=models.CASCADE, null=True, blank=True)
+    school = models.ForeignKey('schools.School', on_delete=models.CASCADE, null=True, related_name='school_stakeholders')
     type = models.CharField(max_length=10, choices=STAKEHOLDER_TYPES)
     phone = models.CharField(max_length=15, null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
