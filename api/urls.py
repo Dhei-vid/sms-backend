@@ -1,6 +1,7 @@
 from django.urls import path, include
 from .views import LoginView, LogoutView, ChangePasswordView, ForgotPasswordView
 from chats.views import EmbeddingView
+from contact_us.views import RequestDemoView
 
 urlpatterns = [
     path('auth/login', LoginView.as_view(), name='login'),
@@ -16,8 +17,10 @@ urlpatterns = [
     path('transactions', include('transactions.urls')),
     path('subscriptions', include('subscriptions.urls')),
     path('results', include('results.urls')),
+    path('contact-us', include('contact_us.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
+    path('request-demo', RequestDemoView.as_view(), name='request-demo'),
     path('auth/forgot-password', ForgotPasswordView.as_view(), name='forgot-password'),
     path('embeddings', EmbeddingView.as_view(), name='users-embeddings')
 ]

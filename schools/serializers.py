@@ -1,6 +1,9 @@
 from rest_framework import serializers
 from .models import School
 from users.user_basic_serializers import UserInBasicSerializer
+from subscriptions.models import Subscription
+from django.core.exceptions import ObjectDoesNotExist
+from subscriptions.serializers import SubscriptionBasicSerializer
 
 
 class SchoolBasicSerializer(serializers.ModelSerializer):
@@ -44,6 +47,7 @@ class SchoolBasicSerializer(serializers.ModelSerializer):
 class SchoolRelationSerializer(serializers.ModelSerializer):
     creator = UserInBasicSerializer(read_only=True)
     updated_by = UserInBasicSerializer(read_only=True)
+    subscription = serializers.SerializerMethodField()
 
     class Meta:
         model = School
@@ -82,6 +86,21 @@ class SchoolRelationSerializer(serializers.ModelSerializer):
             'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_subscription(self, obj):
+        try:
+            subscription = Subscription.objects.get(id=obj.subscription.get('subscription_id'))
+            return {
+                'subscription_id': obj.subscription.get('subscription_id'),
+                'start_date': obj.subscription.get('start_date'),
+                'end_date': obj.subscription.get('end_date'),
+                'status': obj.subscription.get('status'),
+                'subscription': SubscriptionBasicSerializer(
+                    subscription).data if obj.subscription and 'subscription_id' in obj.subscription else None,
+            }
+        except ObjectDoesNotExist:
+            return None
+
 
     def validate_email(self, value):
         """Validate email format and uniqueness"""

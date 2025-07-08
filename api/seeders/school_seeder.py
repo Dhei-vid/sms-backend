@@ -176,7 +176,7 @@ class SchoolSeeder(Seeder):
             'student_capacity': 1000,
             'current_enrollment': 750,
             'subscription': {
-                'plan': 'Premium Max',
+                'subscription_id': Subscription.objects.filter(plan='Premium Max').first().id,
                 'start_date': datetime.now().isoformat(),  # Convert to ISO 8601 string
                 'end_date': (datetime.now() + relativedelta(months=4)).date().isoformat(),  # Convert to ISO 8601 string
                 'status': 'active'

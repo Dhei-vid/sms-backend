@@ -93,6 +93,7 @@ INSTALLED_APPS = [
     'transactions',
     'subscriptions',
     'results',
+    'contact_us',
 ]
 
 MIDDLEWARE = [

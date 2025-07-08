@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Subscription
-from users.serializers import UserBasicSerializer
+from users.user_basic_serializers import UserInBasicSerializer
 
 
 class SubscriptionBasicSerializer(serializers.ModelSerializer):
@@ -27,8 +27,8 @@ class SubscriptionBasicSerializer(serializers.ModelSerializer):
 
 
 class SubscriptionRelationSerializer(serializers.ModelSerializer):
-    creator = UserBasicSerializer(read_only=True)
-    updated_by = UserBasicSerializer(read_only=True)
+    creator = UserInBasicSerializer(read_only=True)
+    updated_by = UserInBasicSerializer(read_only=True)
 
     class Meta:
         model = Subscription

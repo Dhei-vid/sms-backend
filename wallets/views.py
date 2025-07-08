@@ -472,7 +472,7 @@ class MakePaymentView(APIView):
                         http_status=status.HTTP_404_NOT_FOUND
                     )
                 school.subscription = {
-                    'plan': subscription.plan,
+                    'subscription_id': subscription.id,
                     'start_date': default_datetime.datetime.now().isoformat(),
                     'end_date': (default_datetime.datetime.now() + relativedelta(months=duration)).date().isoformat(),
                     'status': subscription.status,

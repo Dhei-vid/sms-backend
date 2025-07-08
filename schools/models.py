@@ -12,17 +12,17 @@ def validate_subscription(value):
     if not isinstance(value, dict):
         raise ValidationError('Subscription must be a dictionary')
 
-    required_keys = ['plan', 'start_date', 'end_date', 'status']
+    required_keys = ['subscription_id', 'start_date', 'end_date', 'status']
     for key in required_keys:
         if key not in value:
             raise ValidationError(f'Missing required key: {key}')
 
     # Validate plan
-    found_subscription = Subscription.objects.filter(plan=value['plan']).first()
+    found_subscription = Subscription.objects.filter(id=value['subscription_id']).first()
     # valid_plans = [choice[0] for choice in School.SUBSCRIPTION_PLANS]
     # if value['plan'] and value['plan'] not in valid_plans:
     #     raise ValidationError(f'Invalid plan. Must be one of: {", ".join(valid_plans)}')
-    if value['plan'] and not found_subscription:
+    if value['subscription_id'] and not found_subscription:
         raise ValidationError(f'Subscription does not exist')
 
     # Validate dates
