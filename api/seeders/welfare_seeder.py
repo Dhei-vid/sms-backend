@@ -25,7 +25,7 @@ class WelfareSeeder(Seeder):
                 'warden_id': Stakeholder.objects.filter(position='Hostel Warden', type='staff').first().id,
                 'status': 'active',
                 'name': 'Zamfara Hostel',
-                'rooms': ['Zam Room 1', 'Zam Room 2', 'Zam Room 3', 'Zam Room 4', 'Zam Room 5', 'Zam Room 6'],
+                'rooms': ['Zamf Room 1', 'Zamf Room 2', 'Zamf Room 3', 'Zamf Room 4', 'Zamf Room 5', 'Zamf Room 6'],
                 'gender': 'male',
                 'fees': '15000.00',
                 'assignees': [

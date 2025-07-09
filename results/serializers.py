@@ -16,6 +16,8 @@ class SubjectResultSerializer(serializers.ModelSerializer):
             'subject',
             'class_score',
             'exam_score',
+            'first_ca',
+            'second_ca',
             'total_score',
             'grade',
             'remarks',
@@ -35,6 +37,8 @@ class SubjectResultSerializer(serializers.ModelSerializer):
         representation['teacher'] = StakeholderRelationSerializer(instance.teacher).data if instance.teacher else None
         representation['class_score'] = int(instance.class_score)
         representation['exam_score'] = int(instance.exam_score)
+        representation['first_ca'] = int(instance.first_ca)
+        representation['second_ca'] = int(instance.second_ca)
         representation['total_score'] = int(instance.total_score)
         return representation
 

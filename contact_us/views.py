@@ -12,6 +12,9 @@ from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from api.authentication import ApiKeyAuthentication
+from rest_framework.permissions import AllowAny
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
 
 
 # Create your views here.
@@ -120,8 +123,10 @@ class ContactUsDetailView(APIView):
             )
 
 
-class RequestDemoView(ListCreateAPIView):
+@method_decorator(csrf_exempt, name='dispatch')
+class RequestDemoView(APIView):
     authentication_classes = [ApiKeyAuthentication]
+    permission_classes = [AllowAny]  # Add this line
 
     def post(self, request):
         try:
