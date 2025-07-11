@@ -16,6 +16,8 @@ from hostels.serializers import HostelRelationSerializer
 from wallets.models import Wallet
 from users.models import CustomUser
 from datetime import datetime
+from transactions.models import Transaction
+from notifications.models import Notification
 
 
 def verify_ids(request, data, state='update'):
@@ -252,6 +254,19 @@ class AssignHostelView(APIView):
                 payer_wallet.balance -= amount
                 payer_wallet.save()
 
+                # Create transaction record
+                Transaction.objects.create(
+                    creator_id=request.user.id,
+                    receiver_id=payer_id,
+                    payment_type='payment',
+                    payment_method='manual',
+                    amount=amount,
+                    status='completed',
+                    wallet_id=payer_wallet.id,
+                    transaction_type='expense',
+                    description='Hostel Assignment Fee',
+                )
+
             # Update the stakeholder's hostel details
             found_stakeholder.hostel = {
                 'hostel_id': found_hostel.id,
@@ -267,6 +282,14 @@ class AssignHostelView(APIView):
                 'stakeholder_id': stakeholder_id
             })
             found_hostel.save()
+
+            Notification.objects.create(
+                creator_id=request.user.id,
+                title='Hostel Room Assigned',
+                content=f'You have been assigned room {room} in hostel {found_hostel.name}.',
+                type='info',
+                users=[str(found_stakeholder.user_id)],
+            )
 
             return ApiResponse.success(
                 data=HostelRelationSerializer(found_hostel).data,

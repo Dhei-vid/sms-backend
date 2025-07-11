@@ -15,6 +15,8 @@ from stakeholders.models import Stakeholder
 from datetime import datetime
 from wallets.models import Wallet
 from users.models import CustomUser
+from transactions.models import Transaction
+from notifications.models import Notification
 
 
 def verify_ids(request, data, state='update'):
@@ -255,6 +257,19 @@ class AssignTransportView(APIView):
                 payer_wallet.balance -= amount
                 payer_wallet.save()
 
+                # Create transaction record
+                Transaction.objects.create(
+                    creator_id=request.user.id,
+                    receiver_id=payer_id,
+                    payment_type='payment',
+                    payment_method='manual',
+                    amount=amount,
+                    status='completed',
+                    wallet_id=payer_wallet.id,
+                    transaction_type='expense',
+                    description='Bus Assignment Fee',
+                )
+
             # Update the stakeholder's transport details
             found_stakeholder.transport = {
                 'transport_id': found_transport.id,
@@ -270,6 +285,14 @@ class AssignTransportView(APIView):
                 'stakeholder_id': stakeholder_id
             })
             found_transport.save()
+
+            Notification.objects.create(
+                creator_id= request.user.id,
+                title='Bus Seat Assigned',
+                content=f'You have been assigned seat {seat} in bus {found_transport.number}.',
+                type='info',
+                users=[str(found_stakeholder.user_id)],
+            )
 
             return ApiResponse.success(
                 data=TransportRelationSerializer(found_transport).data,
