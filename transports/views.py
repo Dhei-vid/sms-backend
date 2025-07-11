@@ -12,6 +12,9 @@ from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
 from stakeholders.models import Stakeholder
+from datetime import datetime
+from wallets.models import Wallet
+from users.models import CustomUser
 
 
 def verify_ids(request, data, state='update'):
@@ -92,6 +95,7 @@ class TransportsView(ListCreateAPIView):
                 )
             return ApiResponse.error(http_data=serializer.errors)
         except Exception as error:
+            print(f"Error creating transport: {str(error)}")
             return ApiResponse.error(
                 error=f'Error creating transport: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -122,6 +126,7 @@ class TransportDetailView(APIView):
                 http_status=status.HTTP_404_NOT_FOUND
             )
         except Exception as error:
+            print(f"Error retrieving transport: {str(error)}")
             return ApiResponse.error(
                 error=f'Error retrieving transport: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -149,6 +154,7 @@ class TransportDetailView(APIView):
                 http_status=status.HTTP_404_NOT_FOUND
             )
         except Exception as error:
+            print(f"Error updating transport: {str(error)}")
             return ApiResponse.error(
                 error=f'Error updating transport: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -169,7 +175,110 @@ class TransportDetailView(APIView):
                 http_status=status.HTTP_404_NOT_FOUND
             )
         except Exception as error:
+            print(f"Error deleting transport: {str(error)}")
             return ApiResponse.error(
                 error=f'Error deleting transport: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class AssignTransportView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data
+            stakeholder_id = data.get("stakeholder_id")
+            transport_id = data.get("transport_id")
+            seat = data.get("seat")
+            payer_id = data.get('payer_id', request.user.id)
+            amount = data.get('amount')
+
+            if not stakeholder_id or not transport_id or not seat:
+                return ApiResponse.error(
+                    error='Enter value for all required fields: seat, bus and stakeholder',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            found_stakeholder = Stakeholder.objects.get(id=stakeholder_id)
+            if not found_stakeholder:
+                return ApiResponse.error(
+                    error='Enter valid value for stakeholder',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            found_school = School.objects.filter(id=found_stakeholder.school_id).first()
+            found_transport = Transport.objects.get(id=transport_id, school_id=found_school.id)
+            if not found_transport:
+                return ApiResponse.error(
+                    error='Enter valid value for bus',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Check if the seat is in found_transport.seats
+            if seat not in found_transport.seats:
+                return ApiResponse.error(
+                    error='The selected seat is not available in this transport means',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Check if the seat is already assigned
+            if any(assignee.get('seat') == seat for assignee in found_transport.assignees):
+                return ApiResponse.error(
+                    error='The selected seat is already assigned to another stakeholder',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if request.user.role != 'admin' and request.user.role != 'moderator':
+                if not payer_id:
+                    payer_id = request.user.id
+
+                payer = CustomUser.objects.filter(id=payer_id).first()
+                payer_wallet = Wallet.objects.filter(user_id=payer.id).first()
+
+                if not payer and not payer_wallet:
+                    return ApiResponse.error(
+                        error='You are not authorized to assign transport',
+                        http_status=status.HTTP_403_FORBIDDEN
+                    )
+                if not amount:
+                    return ApiResponse.error(
+                        error='Amount is required for transport assignment',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                if not payer_wallet or payer_wallet.balance < amount:
+                    return ApiResponse.error(
+                        error='Insufficient balance in your wallet',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                payer_wallet.balance -= amount
+                payer_wallet.save()
+
+            # Update the stakeholder's transport details
+            found_stakeholder.transport = {
+                'transport_id': found_transport.id,
+                'seat': seat,
+                'amount_paid': '1500.00',
+                'date_assigned': datetime.now().isoformat(),
+            }
+            found_stakeholder.save()
+
+            # Add the seat and stakeholder_id to found_transport.assignees
+            found_transport.assignees.append({
+                'seat': seat,
+                'stakeholder_id': stakeholder_id
+            })
+            found_transport.save()
+
+            return ApiResponse.success(
+                data=TransportRelationSerializer(found_transport).data,
+                message='Bus Assigned Successfully'
+            )
+        except Exception as error:
+            print(f"Error assigning bus seat: {str(error)}")
+            return ApiResponse.error(
+                error=f'Error assigning bus seat: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+

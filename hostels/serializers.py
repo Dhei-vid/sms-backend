@@ -1,7 +1,6 @@
 from rest_framework import serializers
 from .models import Hostel
 from users.serializers import UserBasicSerializer
-from stakeholders.serializers import StakeholderRelationSerializer
 from schools.serializers import SchoolBasicSerializer
 from stakeholders.models import Stakeholder
 from django.core.exceptions import ObjectDoesNotExist
@@ -31,6 +30,7 @@ class HostelBasicSerializer(serializers.ModelSerializer):
 
 # CustomUserSerializer
 class HostelRelationSerializer(serializers.ModelSerializer):
+    from stakeholders.serializers import StakeholderRelationSerializer
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
     school = SchoolBasicSerializer(read_only=True)
@@ -64,6 +64,7 @@ class HostelRelationSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'creator', 'updated_by', 'school', 'warden',  'creator_id', 'updated_by_id', 'created_at', 'updated_at']
 
     def get_assignees_details(self, obj):
+        from stakeholders.serializers import StakeholderRelationSerializer
         try:
             if not hasattr(obj, 'assignees'):
                 return None

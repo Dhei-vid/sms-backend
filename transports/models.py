@@ -48,6 +48,7 @@ class Transport(models.Model):
     driver = models.ForeignKey(Stakeholder, on_delete=models.SET_NULL, null=True, related_name='driven_buses')
     number = models.CharField(max_length=50)
     route = models.TextField(max_length=100, null=True, blank=True)
+    cost = models.DecimalField(max_digits=10, decimal_places=2)
     seats = models.JSONField(default=list, validators=[validate_seats])  # Store seats as an array of objects
     assignees = models.JSONField(null=True, blank=True, validators=[validate_assignees])  # Store assignees as an array of objects
     status = models.CharField(max_length=50, null=True, blank=True)

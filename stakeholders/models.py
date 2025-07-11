@@ -62,7 +62,17 @@ def validate_hostel(value):
     if not isinstance(value, dict):
         raise ValidationError('Hostel must be a dictionary')
 
-    required_keys = ['name', 'room', 'amount_paid', 'date_assigned']
+    required_keys = ['hostel_id', 'room', 'amount_paid', 'date_assigned']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
+
+
+def validate_transport(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Transport must be a dictionary')
+
+    required_keys = ['transport_id', 'seat', 'amount_paid', 'date_assigned']
     for key in required_keys:
         if key not in value:
             raise ValidationError(f'Missing required key: {key}')
@@ -118,6 +128,7 @@ class Stakeholder(models.Model):
     admission_number = models.CharField(max_length=100, null=True, blank=True)
     school_fees = models.JSONField(default=dict, null=True, blank=True, validators=[validate_school_fees])
     hostel = models.JSONField(default=dict, null=True, blank=True, validators=[validate_hostel])
+    transport = models.JSONField(default=dict, null=True, blank=True, validators=[validate_transport])
 
     # Vendor specific fields
     business = models.CharField(max_length=100, null=True, blank=True)

@@ -10,7 +10,7 @@ class TransportAdmin(admin.ModelAdmin):
     readonly_fields = ('created_at', 'updated_at')
     fieldsets = (
         (None, {
-            'fields': ('number', 'route', 'status', 'school', 'driver', 'seats', 'assignees')
+            'fields': ('number', 'route', 'cost', 'status', 'school', 'driver', 'seats', 'assignees')
         }),
         ('Timestamps', {
             'fields': ('created_at', 'updated_at'),

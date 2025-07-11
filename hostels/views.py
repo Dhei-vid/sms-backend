@@ -12,6 +12,10 @@ from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
 from stakeholders.models import Stakeholder
+from hostels.serializers import HostelRelationSerializer
+from wallets.models import Wallet
+from users.models import CustomUser
+from datetime import datetime
 
 
 def verify_ids(request, data, state='update'):
@@ -173,3 +177,105 @@ class HostelDetailView(APIView):
                 error=f'Error deleting hostel: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class AssignHostelView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data
+            stakeholder_id = data.get("stakeholder_id")
+            hostel_id = data.get("hostel_id")
+            room = data.get("room")
+            payer_id = data.get('payer_id', request.user.id)
+            amount = data.get('amount')
+
+            if not stakeholder_id or not hostel_id or not room:
+                return ApiResponse.error(
+                    error='Enter value for all required fields: room, hostel and stakeholder',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            found_stakeholder = Stakeholder.objects.get(id=stakeholder_id)
+            if not found_stakeholder:
+                return ApiResponse.error(
+                    error='Enter valid value for stakeholder',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            found_school = School.objects.filter(id=found_stakeholder.school_id).first()
+            found_hostel = Hostel.objects.get(id=hostel_id, school_id=found_school.id)
+            if not found_hostel:
+                return ApiResponse.error(
+                    error='Enter valid value for hostel',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Check if the seat is in found_transport.seats
+            if room not in found_hostel.rooms:
+                return ApiResponse.error(
+                    error='The selected room is not available in this hostel',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Check if the seat is already assigned
+            if any(assignee.get('room') == room for assignee in found_hostel.assignees):
+                return ApiResponse.error(
+                    error='The selected room is already assigned to another stakeholder',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if request.user.role != 'admin' and request.user.role != 'moderator':
+                if not payer_id:
+                    payer_id = request.user.id
+
+                payer = CustomUser.objects.filter(id=payer_id).first()
+                payer_wallet = Wallet.objects.filter(user_id=payer.id).first()
+
+                if not payer and not payer_wallet:
+                    return ApiResponse.error(
+                        error='You are not authorized to assign hostel',
+                        http_status=status.HTTP_403_FORBIDDEN
+                    )
+                if not amount:
+                    return ApiResponse.error(
+                        error='Amount is required for hostel assignment',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                if not payer_wallet or payer_wallet.balance < amount:
+                    return ApiResponse.error(
+                        error='Insufficient balance in your wallet',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                payer_wallet.balance -= amount
+                payer_wallet.save()
+
+            # Update the stakeholder's hostel details
+            found_stakeholder.hostel = {
+                'hostel_id': found_hostel.id,
+                'room': room,
+                'amount_paid': '1500.00',
+                'date_assigned': datetime.now().isoformat(),
+            }
+            found_stakeholder.save()
+
+            # Add the room and stakeholder_id to found_hostel.assignees
+            found_hostel.assignees.append({
+                'room': room,
+                'stakeholder_id': stakeholder_id
+            })
+            found_hostel.save()
+
+            return ApiResponse.success(
+                data=HostelRelationSerializer(found_hostel).data,
+                message='Hostel Room Assigned Successfully'
+            )
+        except Exception as error:
+            print(f"Error assigning hostel room: {str(error)}")
+            return ApiResponse.error(
+                error=f'Error assigning hostel room: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
