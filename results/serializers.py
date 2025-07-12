@@ -3,6 +3,8 @@ from .models import ExamResult, SubjectResult
 from stakeholders.models import Stakeholder
 from django.core.exceptions import ObjectDoesNotExist
 from stakeholders.serializers import StakeholderRelationSerializer
+from schools.serializers import SchoolRelationSerializer
+from schools.models import School
 
 
 class SubjectResultSerializer(serializers.ModelSerializer):
@@ -78,6 +80,7 @@ class ExamResultSerializer(serializers.ModelSerializer):
             'id',
             'creator_id',
             'updated_by_id',
+            'school_id'
             'student_id',
             'exam_id',
             'term',
@@ -92,6 +95,7 @@ class ExamResultSerializer(serializers.ModelSerializer):
             'principal_remarks',
             'creator',
             'updated_by',
+            'school',
             'created_at',
             'updated_at'
         ]
@@ -105,6 +109,8 @@ class ExamResultSerializer(serializers.ModelSerializer):
         representation = super().to_representation(instance)
         representation['student_id'] = str(instance.student.id) if instance.student else None
         representation['student'] = StakeholderRelationSerializer(instance.student).data if instance.student else None
+        representation['school_id'] = str(instance.school.id) if instance.school else None
+        representation['school'] = SchoolRelationSerializer(instance.school).data if instance.school else None
         return representation
 
     def to_internal_value(self, data):
@@ -118,6 +124,8 @@ class ExamResultSerializer(serializers.ModelSerializer):
         try:
             student = Stakeholder.objects.get(id=student_id, type='student')
             data['student'] = student
+            data['school_id'] = student.school_id
+            data['school'] = School.objects.get(id=student.school_id)
         except ObjectDoesNotExist:
             raise serializers.ValidationError({'student_id': 'Invalid student ID or not a student.'})
 

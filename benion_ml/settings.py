@@ -96,6 +96,7 @@ INSTALLED_APPS = [
     'contact_us',
     'transports',
     'hostels',
+    'cbts',
 ]
 
 MIDDLEWARE = [
@@ -267,3 +268,5 @@ APP_URL = os.getenv('APP_URL')
 
 ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD')
 USER_PASSWORD = os.getenv('USER_PASSWORD')
+
+APP_ENVIRONMENT = os.getenv('APP_ENVIRONMENT')

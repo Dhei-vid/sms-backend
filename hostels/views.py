@@ -12,7 +12,6 @@ from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
 from stakeholders.models import Stakeholder
-from hostels.serializers import HostelRelationSerializer
 from wallets.models import Wallet
 from users.models import CustomUser
 from datetime import datetime

@@ -19,6 +19,7 @@ urlpatterns = [
     path('results', include('results.urls')),
     path('transports', include('transports.urls')),
     path('hostels', include('hostels.urls')),
+    path('cbts', include('cbts.urls')),
     path('contact-us', include('contact_us.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),

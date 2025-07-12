@@ -2,6 +2,7 @@ from django.db import models
 from stakeholders.models import Stakeholder
 from users.models import CustomUser
 from api.helpers import ULIDField
+from schools.models import School
 
 grade_choices = [('A+', 'A+'), ('A', 'A'), ('B', 'B'), ('C', 'C'), ('D', 'D'), ('E', 'E'), ('F', 'F')]
 
@@ -28,6 +29,7 @@ class ExamResult(models.Model):
     id = ULIDField(primary_key=True, editable=False)
     creator = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, related_name='created_exam_results')
     updated_by = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, related_name='updated_exam_results')
+    school = models.ForeignKey(School, related_name='school_exam_results', on_delete=models.SET_NULL, null=True)
     student = models.ForeignKey(Stakeholder, on_delete=models.CASCADE, related_name='exam_results')
     exam_id = models.CharField(max_length=255, null=True, blank=True)
     term = models.CharField(max_length=255)
