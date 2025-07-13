@@ -98,6 +98,8 @@ class CbtExamsView(ListCreateAPIView):
             if serializer.is_valid():
                 is_valid, result = verify_ids(request, data, state='create')
                 if not is_valid:
+                    if app_env == 'development':
+                        print(f"Error creating cbt exam: {result}")
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**result)
                 response_data = serializer.data
@@ -126,6 +128,8 @@ class CbtExamDetailView(APIView):
             ulid_obj = ULID.from_str(cbt_exam_id.upper())
             cbt_exam = CbtExam.objects.get(id=str(ulid_obj))
             if not cbt_exam:
+                if app_env == 'development':
+                    print(f"Cbt Exam with ID {cbt_exam_id} does not exist.")
                 return ApiResponse.error(
                     error='Cbt Exam Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
@@ -136,6 +140,8 @@ class CbtExamDetailView(APIView):
                 message='Cbt Exam Retrieved Successfully'
             )
         except ObjectDoesNotExist:
+            if app_env == 'development':
+                print(f"Cbt Exam with ID {cbt_exam_id} does not exist.")
             return ApiResponse.error(
                 error='Cbt Exam Not Found',
                 http_status=status.HTTP_404_NOT_FOUND
@@ -157,6 +163,8 @@ class CbtExamDetailView(APIView):
             if serializer.is_valid():
                 is_valid, result = verify_ids(request, data)
                 if not is_valid:
+                    if app_env == 'development':
+                        print(f"Error updating cbt exam: {result}")
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**result)
                 return ApiResponse.success(
@@ -187,6 +195,8 @@ class CbtExamDetailView(APIView):
                 http_status=status.HTTP_204_NO_CONTENT
             )
         except ObjectDoesNotExist:
+            if app_env == 'development':
+                print(f"Cbt Exam with ID {cbt_exam_id} does not exist.")
             return ApiResponse.error(
                 error='Cbt Exam Not Found',
                 http_status=status.HTTP_404_NOT_FOUND
@@ -234,15 +244,23 @@ class CbtResultsView(ListCreateAPIView):
         try:
             data = request.data.copy()
             serializer = CbtResultBasicSerializer(data=data)
+            found_exam = CbtExam.objects.filter(id=data.get('exam_id')).first()
+            if not found_exam:
+                if app_env == 'development':
+                    print(f"Cbt Exam with ID {data.get('exam_id')} does not exist.")
+                return ApiResponse.error(
+                    error='Cbt Exam does not exist',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
             if serializer.is_valid():
                 is_valid, result = verify_ids(request, data, state='create')
                 if not is_valid:
+                    if app_env == 'development':
+                        print(f"Error creating cbt result: {result}")
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**result)
-                found_exam = CbtExam.objects.filter(id=data.get('exam_id')).first()
-                if found_exam:
-                    found_exam.completed = True
-                    found_exam.save()
+                found_exam.completed = True
+                found_exam.save()
 
                 Notification.objects.create(
                     creator_id=request.user.id,
@@ -278,6 +296,8 @@ class CbtResultDetailView(APIView):
             ulid_obj = ULID.from_str(cbt_result_id.upper())
             cbt_result = CbtResult.objects.get(id=str(ulid_obj))
             if not cbt_result:
+                if app_env == 'development':
+                    print(f"Cbt Result with ID {cbt_result_id} does not exist.")
                 return ApiResponse.error(
                     error='Cbt Result Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
@@ -288,6 +308,8 @@ class CbtResultDetailView(APIView):
                 message='Cbt Result Retrieved Successfully'
             )
         except ObjectDoesNotExist:
+            if app_env == 'development':
+                print(f"Cbt Result with ID {cbt_result_id} does not exist.")
             return ApiResponse.error(
                 error='Cbt Result Not Found',
                 http_status=status.HTTP_404_NOT_FOUND
@@ -309,6 +331,8 @@ class CbtResultDetailView(APIView):
             if serializer.is_valid():
                 is_valid, result = verify_ids(request, data)
                 if not is_valid:
+                    if app_env == 'development':
+                        print(f"Error updating cbt result: {result}")
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**result)
                 return ApiResponse.success(
@@ -339,6 +363,8 @@ class CbtResultDetailView(APIView):
                 http_status=status.HTTP_204_NO_CONTENT
             )
         except ObjectDoesNotExist:
+            if app_env == 'development':
+                print(f"Cbt Result with ID {cbt_result_id} does not exist.")
             return ApiResponse.error(
                 error='Cbt Result Not Found',
                 http_status=status.HTTP_404_NOT_FOUND

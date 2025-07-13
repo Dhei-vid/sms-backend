@@ -5,7 +5,7 @@ from .models import Notification
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):
     list_display = ('title', 'type', 'status', 'is_read', 'school', 'creator', 'created_at')
-    list_filter = ('type', 'status', 'is_read', 'created_at')
+    list_filter = ('type', 'status', 'is_read', 'read_users', 'created_at')
     search_fields = ('title', 'school__name',  'content', 'creator__username', 'updated_by__username')
     readonly_fields = ('created_at', 'updated_at')
 

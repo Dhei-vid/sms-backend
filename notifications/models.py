@@ -47,6 +47,7 @@ class Notification(models.Model):
     type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     is_read = models.BooleanField(default=False)
     users = models.JSONField(default=list, blank=True, validators=[validate_users])
+    read_users = models.JSONField(default=list, blank=True, null=True, validators=[validate_users])
     classes = models.JSONField(null=True, blank=True)  # Stores class IDs as a list
     status = models.CharField(max_length=10, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
