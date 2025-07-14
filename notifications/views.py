@@ -21,7 +21,14 @@ class NotificationsView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = Notification.objects.all()
+        # queryset = Notification.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = Notification.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = Notification.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = Notification.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -146,6 +153,11 @@ class NotificationDetailView(APIView):
             )
 
     def delete(self, request, notification_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(notification_id.upper())
             notification = Notification.objects.get(id=str(ulid_obj))

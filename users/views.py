@@ -18,6 +18,7 @@ from stakeholders.models import Stakeholder
 from notifications.models import Notification
 from wallets.models import Wallet
 from django.conf import settings
+from api.permissions import HasPermission
 
 bulk_default_password = settings.USER_PASSWORD
 
@@ -38,6 +39,7 @@ bulk_default_password = settings.USER_PASSWORD
 class UsersView(ListCreateAPIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
+    # permission_classes = [IsAuthenticated, HasPermission]
     serializer_class = CustomUserSerializer
     pagination_class = CustomPagination
 
@@ -49,7 +51,14 @@ class UsersView(ListCreateAPIView):
 
     def get_queryset(self):
         # return CustomUser.objects.all()
-        queryset = CustomUser.objects.all()
+        # queryset = CustomUser.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = CustomUser.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = CustomUser.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = CustomUser.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -236,6 +245,11 @@ class UserDetailView(APIView):
             )
 
     def put(self, request, user_id):
+        if request.user.role not in ['admin', 'moderator'] and request.user.id != user_id:
+            return ApiResponse.error(
+                error='You do not have permission to update this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
@@ -273,6 +287,11 @@ class UserDetailView(APIView):
             )
 
     def delete(self, request, user_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))

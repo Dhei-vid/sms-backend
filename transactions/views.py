@@ -63,29 +63,18 @@ class TransactionsView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        user = self.request.user
-        if user.role == 'moderator':
-            queryset = Transaction.objects.filter(school_id=user.school_id)
-        elif user.role == 'admin':
+        if self.request.user.role in ['admin', 'moderator']:
             queryset = Transaction.objects.all()
         else:
             found_wallet = Wallet.objects.filter(user_id=self.request.user.id).first()
-            if not found_wallet:
-                return ApiResponse.error(
-                    error='No Wallet for the current user.',
-                    http_status=status.HTTP_404_NOT_FOUND
-                )
-            queryset = Transaction.objects.filter(wallet_id=found_wallet.id)
+            if found_wallet:
+                queryset = Transaction.objects.filter(wallet_id=found_wallet.id)
+            else:
+                queryset = Transaction.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()
-        if not queryset.exists() and request.user.role not in ['moderator', 'admin']:
-            return ApiResponse.error(
-                error='Forbidden: You do not have permission to access this resource.',
-                http_status=status.HTTP_403_FORBIDDEN
-            )
-
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -186,6 +175,11 @@ class TransactionDetailView(APIView):
             )
 
     def delete(self, request, transaction_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(transaction_id.upper())
             transaction = Transaction.objects.get(id=str(ulid_obj))

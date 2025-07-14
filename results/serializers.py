@@ -80,7 +80,7 @@ class ExamResultSerializer(serializers.ModelSerializer):
             'id',
             'creator_id',
             'updated_by_id',
-            'school_id'
+            'school_id',
             'student_id',
             'exam_id',
             'term',
@@ -96,11 +96,13 @@ class ExamResultSerializer(serializers.ModelSerializer):
             'creator',
             'updated_by',
             'school',
+            'student',
             'created_at',
             'updated_at'
         ]
         extra_kwargs = {
             'student': {'read_only': True},
+            'school': {'read_only': True},
             'creator': {'read_only': True},
             'updated_by': {'read_only': True},
         }

@@ -15,12 +15,13 @@ from api.authentication import ApiKeyAuthentication
 from rest_framework.permissions import AllowAny
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
+from api.permissions import HasPermission
 
 
 # Create your views here.
 class ContactUsView(ListCreateAPIView):
     authentication_classes = [JWTAuthentication]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasPermission]
     serializer_class = ContactUsRelationSerializer
     pagination_class = CustomPagination
 
@@ -51,7 +52,7 @@ class ContactUsView(ListCreateAPIView):
 
 class ContactUsDetailView(APIView):
     authentication_classes = [JWTAuthentication]
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasPermission]
 
     def get(self, request, contact_us_id):
         try:
@@ -103,6 +104,11 @@ class ContactUsDetailView(APIView):
             )
 
     def delete(self, request, contact_us_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(contact_us_id.upper())
             contact_us = ContactUs.objects.get(id=str(ulid_obj))

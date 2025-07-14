@@ -40,7 +40,8 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8080",
     'https://benion-ml-api.onrender.com',
     'https://lovable.dev',
-    'https://ce0e-197-210-53-148.ngrok-free.app'
+    'https://ce0e-197-210-53-148.ngrok-free.app',
+    'https://benion-academia.web.app'
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
@@ -49,7 +50,8 @@ ALLOWED_HOSTS = [
     "lovable.dev",
     "localhost",
     "127.0.0.1",
-    'ce0e-197-210-53-148.ngrok-free.app'
+    'ce0e-197-210-53-148.ngrok-free.app',
+    'benion-academia.web.app',
 ]
 
 CORS_ALLOW_HEADERS = [

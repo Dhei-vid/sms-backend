@@ -17,7 +17,14 @@ class ExamResultView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = ExamResult.objects.all()
+        # queryset = ExamResult.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = ExamResult.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = ExamResult.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = ExamResult.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -78,6 +85,11 @@ class ExamResultDetailView(APIView):
         return ApiResponse.error(http_data=serializer.errors, http_status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, exam_result_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         exam_result = ExamResult.objects.filter(id=exam_result_id).first()
         if not exam_result:
             return ApiResponse.error(error='Exam result not found', http_status=status.HTTP_404_NOT_FOUND)

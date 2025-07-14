@@ -60,7 +60,14 @@ class StakeholdersView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = Stakeholder.objects.all()
+        # queryset = Stakeholder.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = Stakeholder.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = Stakeholder.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = Stakeholder.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -143,6 +150,11 @@ class StakeholderDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(stakeholder_id.upper())
             stakeholder = Stakeholder.objects.get(id=str(ulid_obj))
+            if request.user.role not in ['admin', 'moderator'] and request.user.id != stakeholder.user_id:
+                return ApiResponse.error(
+                    error='You do not have permission to update this resource',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
 
             serializer = StakeholderBasicSerializer(stakeholder, data=data, partial=True)
@@ -168,6 +180,11 @@ class StakeholderDetailView(APIView):
             )
 
     def delete(self, request, stakeholder_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(stakeholder_id.upper())
             stakeholder = Stakeholder.objects.get(id=str(ulid_obj))

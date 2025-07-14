@@ -56,7 +56,14 @@ class TransportsView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = Transport.objects.all()
+        # queryset = Transport.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = Transport.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = Transport.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = Transport.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -163,6 +170,11 @@ class TransportDetailView(APIView):
             )
 
     def delete(self, request, transport_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(transport_id.upper())
             transport = Transport.objects.get(id=str(ulid_obj))

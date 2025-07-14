@@ -21,7 +21,14 @@ class SchedulesView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = Schedule.objects.all()
+        # queryset = Schedule.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = Schedule.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = Schedule.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = Schedule.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -146,6 +153,11 @@ class ScheduleDetailView(APIView):
             )
 
     def delete(self, request, schedule_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(schedule_id.upper())
             schedule = Schedule.objects.get(id=str(ulid_obj))

@@ -465,6 +465,11 @@ class ChatDetailView(APIView):
             )
 
     def delete(self, request, chat_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         user = request.user
         try:
             chat = Chat.objects.get(id=chat_id, participants=user)

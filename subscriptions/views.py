@@ -120,6 +120,11 @@ class SubscriptionDetailView(APIView):
             )
 
     def delete(self, request, subscription_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(subscription_id.upper())
             subscription = Subscription.objects.get(id=str(ulid_obj))

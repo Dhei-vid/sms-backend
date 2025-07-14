@@ -21,7 +21,14 @@ class AttendancesView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = Attendance.objects.all()
+        # queryset = Attendance.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = Attendance.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = Attendance.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = Attendance.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -128,6 +135,11 @@ class AttendanceDetailView(APIView):
             )
 
     def delete(self, request, attendance_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(attendance_id.upper())
             product = Attendance.objects.get(id=str(ulid_obj))

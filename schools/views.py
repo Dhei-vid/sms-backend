@@ -20,7 +20,14 @@ class SchoolsView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = School.objects.all()
+        # queryset = School.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = School.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = School.objects.filter(id=self.request.user.school_id)
+            else:
+                queryset = School.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -120,6 +127,11 @@ class SchoolDetailView(APIView):
             )
 
     def delete(self, request, school_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(school_id.upper())
             school = School.objects.get(id=str(ulid_obj))
