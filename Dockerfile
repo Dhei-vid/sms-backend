@@ -1,27 +1,25 @@
-FROM python:3.12.6-slim
+FROM python:3.12-slim
 
-# Install system dependencies as root
-RUN apt-get update && apt-get install -y \
-    libpq-dev \
-    gcc \
+# Increase system memory limits
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
     && rm -rf /var/lib/apt/lists/*
-
-# Create a non-root user
-RUN useradd -m appuser && \
-    mkdir -p /app && \
-    chown appuser:appuser /app
 
 WORKDIR /app
 
-# Copy files (retain root ownership for pip install)
-COPY --chown=appuser:appuser . .
+# Install lighter PyTorch first
+RUN pip install --no-cache-dir torch==2.0.1 --index-url https://download.pytorch.org/whl/cpu
 
-# Install Python deps as root (required for system-linked packages like psycopg2)
+# Then other dependencies
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Switch to non-root user
-USER appuser
+COPY . .
 
-# Run entrypoint and app
-ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["gunicorn", "benion_ml.wsgi:application", "-w", "2", "--timeout", "120", "--preload", "-k", "sync", "--bind", "0.0.0.0:8000"]
+# Pre-load heavy models
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+
+CMD ["gunicorn", "benion_ml.wsgi:application", "--bind", "0.0.0.0:8000",
+     "--timeout", "300", "--workers", "1", "--threads", "2",
+     "--preload"]
