@@ -13,6 +13,14 @@ from api.helpers import Utils
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
+from schools.models import School
+from stakeholders.models import Stakeholder
+from notifications.models import Notification
+from wallets.models import Wallet
+from django.conf import settings
+from api.permissions import HasPermission
+
+bulk_default_password = settings.USER_PASSWORD
 
 
 # Create your views here.
@@ -31,6 +39,7 @@ from api.filters import QueryFilter
 class UsersView(ListCreateAPIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
+    # permission_classes = [IsAuthenticated, HasPermission]
     serializer_class = CustomUserSerializer
     pagination_class = CustomPagination
 
@@ -42,7 +51,14 @@ class UsersView(ListCreateAPIView):
 
     def get_queryset(self):
         # return CustomUser.objects.all()
-        queryset = CustomUser.objects.all()
+        # queryset = CustomUser.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = CustomUser.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = CustomUser.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = CustomUser.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
@@ -50,7 +66,7 @@ class UsersView(ListCreateAPIView):
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
-                data={'data': serializer.data},
+                data=serializer.data,
                 message='Users Retrieved Successfully'
             )
 
@@ -91,6 +107,7 @@ class UsersView(ListCreateAPIView):
         try:
             data = request.data.copy()  # Make a mutable copy of the data
             data['creator_id'] = request.user.id  # Set creator_id from logged-in user
+            school_id = data['school_id'] if 'school_id' in data else None
 
             # Remove password from data before serializer validation
             # default_password = "Benion@2024"
@@ -101,13 +118,55 @@ class UsersView(ListCreateAPIView):
             serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
                 # Create user instance but don't save password yet
-                user = serializer.save(
-                    creator_id=request.user.id,  # Set creator directly here
-                )
+                if school_id:
+                    found_school = School.objects.filter(id=school_id).first()
+                    if not found_school:
+                        return ApiResponse.error(
+                            error='School does not exist',
+                            http_status=status.HTTP_400_BAD_REQUEST
+                        )
+                    user = serializer.save(
+                        creator_id=request.user.id,  # Set creator directly here
+                        school_id=school_id
+                    )
+                    if data['role'] == 'student' or data['role'] == 'parent' or data['role'] == 'teacher' or data['role'] == 'staff' or data['role'] == 'vendor':
+                        Stakeholder.objects.create(
+                            user_id=user.id,
+                            creator_id=request.user.id,
+                            school_id=school_id,
+                            type=data['role'],
+                            status='active',
+                        )
+
+                        Wallet.objects.create(
+                            creator_id=request.user.id,
+                            user_id=user.id,
+                            school_id=school_id,
+                            currency='NGN',
+                        )
+                else:
+                    user = serializer.save(
+                        creator_id=request.user.id,  # Set creator directly here
+                    )
+
+                    Wallet.objects.create(
+                        creator_id=request.user.id,
+                        user_id=user.id,
+                        currency='NGN',
+                    )
 
                 # Set and hash password properly
                 user.set_password(default_password)
                 user.save()
+
+                # Send notification to user
+                Notification.objects.create(
+                    creator_id=request.user.id,
+                    title='Welcome to the System',
+                    content=f'Your account has been created. Your default password is: {default_password}',
+                    type='info',
+                    users=[str(user.id)],  # Store user ID as a string
+                )
 
                 # Send welcome email with password
                 Utils.send_password_email(user, default_password)
@@ -186,16 +245,31 @@ class UserDetailView(APIView):
             )
 
     def put(self, request, user_id):
+        if request.user.role not in ['admin', 'moderator'] and request.user.id != user_id:
+            return ApiResponse.error(
+                error='You do not have permission to update this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
             data = request.data.copy()  # Make a mutable copy of the data
-            data['updated_by_id'] = request.user.id  # Set creator_id from logged-in user
+            school_id = data['school_id'] if 'school_id' in data else None
             serializer = UserBasicSerializer(user, data=data, partial=True)
             # request.data.updated_by_id = request.user.id
             # serializer = CustomUserSerializer(user, data=request.data, partial=True)
             if serializer.is_valid():
-                serializer.save(updated_by_id=request.user.id)  # Set updated_by
+                if school_id:
+                    found_school = School.objects.filter(id=school_id).first()
+                    if not found_school:
+                        return ApiResponse.error(
+                            error='School does not exist',
+                            http_status=status.HTTP_400_BAD_REQUEST
+                        )
+                    serializer.save(updated_by_id=request.user.id, school_id=school_id)  # Set updated_by
+                else:
+                    serializer.save(updated_by_id=request.user.id)  # Set updated_by
+
                 return ApiResponse.success(
                     data=serializer.data,
                     message='User Updated Successfully'
@@ -213,6 +287,11 @@ class UserDetailView(APIView):
             )
 
     def delete(self, request, user_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         try:
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
@@ -233,5 +312,91 @@ class UserDetailView(APIView):
             )
 
 
+class BulkUsersAddView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
 
+    def post(self, request):
+        data = request.data.copy()
+        users = data.get('users')
+        school_id = data.get('school_id')
+        successful_results = []
 
+        if not users:
+            return ApiResponse.error(
+                http_status=status.HTTP_400_BAD_REQUEST,
+                error='No users provided'
+            )
+        # print(f'Received {len(users)} users for recording')
+
+        for user in users:
+            try:
+                # print(f'Recording user: {record}')
+                found_user = CustomUser.objects.filter(email=user['email']).first()
+                if found_user:
+                    serializer = UserBasicSerializer(found_user, data=user, partial=True)
+                    if serializer.is_valid():
+                        saved_result = serializer.save(updated_by_id=request.user.id)
+                        # print(f'User updated: {saved_result}')
+                        successful_results.append(serializer.data)
+                    else:
+                        print(f'Update serializer errors: {serializer.errors}')
+                else:
+                    record = user
+                    found_school = School.objects.filter(id=school_id).first()
+                    if found_school:
+                        record['school_id'] = school_id
+                    serializer = UserBasicSerializer(data=record)
+                    if serializer.is_valid():
+                        saved_result = serializer.save(creator_id=request.user.id)
+                        # Set and hash password properly
+                        saved_result.set_password(bulk_default_password)
+                        saved_result.save()
+                        # print(f'User saved: {saved_result}')
+                        successful_results.append(serializer.data)
+                        if user['role'] == 'student' or user['role'] == 'parent' or user['role'] == 'teacher' or user[
+                            'role'] == 'staff' or user['role'] == 'vendor':
+                            if found_school:
+                                Stakeholder.objects.create(
+                                    user_id=saved_result.id,
+                                    creator_id=request.user.id,
+                                    school_id=found_school.id,
+                                    type=user['role'],
+                                    status='active',
+                                )
+
+                                Wallet.objects.create(
+                                    creator_id=request.user.id,
+                                    user_id=saved_result.id,
+                                    school_id=found_school.id,
+                                    currency='NGN',
+                                )
+                        else:
+                            Wallet.objects.create(
+                                creator_id=request.user.id,
+                                user_id=saved_result.id,
+                                currency='NGN',
+                            )
+
+                            # Send notification to user
+                            Notification.objects.create(
+                                creator_id=request.user.id,
+                                title='Welcome to the System',
+                                content=f'Your account has been created. Your default password is: {bulk_default_password}',
+                                type='info',
+                                users=[str(saved_result.id)],  # Store user ID as a string
+                            )
+
+                            # Send welcome email with password
+                            # Utils.send_password_email(user, 'bulk_default_password')
+                    else:
+                        print(f'Create serializer errors: {serializer.errors}')
+            except Exception as e:
+                print(f'User result error: {str(e)}')
+
+        # print(f'Successfully recorded {len(successful_results)} users out of {len(users)} attempts')
+        return ApiResponse.success(
+            data=successful_results,
+            message='Users recorded successfully',
+            http_status=status.HTTP_201_CREATED
+        )

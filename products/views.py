@@ -31,7 +31,7 @@ class ProductsView(ListCreateAPIView):
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
-                data={'data': serializer.data},
+                data=serializer.data,
                 message='Products Retrieved Successfully'
             )
 
@@ -101,9 +101,9 @@ class ProductDetailView(APIView):
     def put(self, request, product_id):
         try:
             ulid_obj = ULID.from_str(product_id.upper())
-            user = Product.objects.get(id=str(ulid_obj))
+            product = Product.objects.get(id=str(ulid_obj))
             data = request.data.copy()
-            serializer = ProductBasicSerializer(user, data=data, partial=True)
+            serializer = ProductBasicSerializer(product, data=data, partial=True)
             if serializer.is_valid():
                 serializer.save(updated_by_id=request.user.id)
                 return ApiResponse.success(

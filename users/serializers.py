@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import CustomUser
+from schools.serializers import SchoolBasicSerializer
 
 
 class UserBasicSerializer(serializers.ModelSerializer):
@@ -12,6 +13,7 @@ class UserBasicSerializer(serializers.ModelSerializer):
             'id',
             'creator_id',
             'updated_by_id',
+            'school_id',
             'username',
             'first_name',
             'last_name',
@@ -23,6 +25,8 @@ class UserBasicSerializer(serializers.ModelSerializer):
             'is_staff',
             'is_superuser',
             'role',
+            'phone',
+            'address',
             'profile_image_url',
             'profile_image_public_id',
             'language_preference',
@@ -33,6 +37,9 @@ class UserBasicSerializer(serializers.ModelSerializer):
             'personalization_settings',
             'two_factor_enabled',
             'data_sharing_consent',
+            'groups',
+            'user_permissions',
+            'permissions',
             'date_joined',
             'updated_at'
         ]
@@ -48,6 +55,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
     # updated_by = UserBasicSerializer(source='updated_by_id', read_only=True)
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
+    school = SchoolBasicSerializer(read_only=True)
     """
     Serializer for the CustomUser model.
     """
@@ -57,6 +65,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'id',
             'creator_id',
             'updated_by_id',
+            'school_id',
             'username',
             'first_name',
             'last_name',
@@ -68,6 +77,8 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'is_staff',
             'is_superuser',
             'role',
+            'phone',
+            'address',
             'profile_image_url',
             'profile_image_public_id',
             'language_preference',
@@ -78,8 +89,12 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'personalization_settings',
             'two_factor_enabled',
             'data_sharing_consent',
+            'groups',
+            'user_permissions',
+            'permissions',
             'creator',  # Nested creator object
             'updated_by',  # Nested creator object
+            'school',  # Nested school object
             'date_joined',
             'updated_at'
         ]

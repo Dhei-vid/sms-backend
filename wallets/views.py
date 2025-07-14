@@ -1,0 +1,511 @@
+from rest_framework import status
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from .serializers import WalletBasicSerializer, WalletRelationSerializer
+from ulid import ULID
+from .models import Wallet
+from api.helpers import ApiResponse
+from django.core.exceptions import ObjectDoesNotExist
+from api.pagination import CustomPagination
+from rest_framework.generics import ListCreateAPIView
+from api.filters import QueryFilter
+from schools.models import School
+from django.core.exceptions import ValidationError
+from users.models import CustomUser
+from transactions.models import Transaction
+from transactions.serializers import TransactionRelationSerializer
+from notifications.models import Notification
+from subscriptions.models import Subscription
+import datetime as default_datetime
+from dateutil.relativedelta import relativedelta
+
+
+# Create your views here.
+class WalletsView(ListCreateAPIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+    serializer_class = WalletRelationSerializer
+    pagination_class = CustomPagination
+
+    def get_queryset(self):
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = Wallet.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = Wallet.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = Wallet.objects.none()
+        return QueryFilter.apply_filters(queryset, self.request.query_params)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+        if not queryset.exists() and request.user.role not in ['moderator', 'admin']:
+            return ApiResponse.error(
+                error='Forbidden: You do not have permission to access this resource.',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
+
+        if '_all' in request.query_params:
+            serializer = self.get_serializer(queryset, many=True)
+            return ApiResponse.success(
+                data=serializer.data,
+                message='Wallet Retrieved Successfully'
+            )
+
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return ApiResponse.success(
+            data={'data': serializer.data},
+            message='Wallet Retrieved Successfully'
+        )
+
+    def post(self, request):
+        try:
+            data = request.data.copy()
+            serializer = WalletBasicSerializer(data=data)
+            school_id = data['school_id'] if 'school_id' in data else None
+            user_id = data.get('user_id')
+            if not user_id:
+                raise ValidationError("User ID is required.")
+
+            # Fetch the user instance
+            user = CustomUser.objects.filter(id=user_id).first()
+            if not user:
+                raise ValidationError(f"User with ID {user_id} does not exist.")
+
+            if serializer.is_valid():
+                if serializer.is_valid():
+                    if school_id:
+                        found_school = School.objects.filter(id=school_id).first()
+                        if not found_school:
+                            return ApiResponse.error(
+                                error='School does not exist',
+                                http_status=status.HTTP_400_BAD_REQUEST
+                            )
+                        serializer.save(
+                            creator_id=request.user.id,  # Set creator directly here
+                            school_id=school_id,
+                            user_id=user.id  # Set user_id directly here
+                        )
+                    else:
+                        serializer.save(
+                            creator_id=request.user.id,  # Set creator directly here
+                            user_id=user.id  # Set user_id directly here
+                        )
+                    response_data = serializer.data
+
+                    return ApiResponse.success(
+                        data=response_data,
+                        message='Wallet Created Successfully',
+                        http_status=status.HTTP_201_CREATED
+                    )
+            return ApiResponse.error(http_data=serializer.errors)
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error creating wallet: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class WalletDetailView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, wallet_id):
+        try:
+            ulid_obj = ULID.from_str(wallet_id.upper())
+            wallet = Wallet.objects.get(id=str(ulid_obj))
+            if not wallet:
+                return ApiResponse.error(
+                    error='Wallet Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            serializer = WalletRelationSerializer(wallet)
+            return ApiResponse.success(
+                data=serializer.data,
+                message='Wallet Retrieved Successfully'
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Wallet Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error retrieving wallet: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def put(self, request, wallet_id):
+        try:
+            ulid_obj = ULID.from_str(wallet_id.upper())
+            wallet = Wallet.objects.get(id=str(ulid_obj))
+            data = request.data.copy()
+            school_id = data['school_id'] if 'school_id' in data else None
+            serializer = WalletBasicSerializer(wallet, data=data, partial=True)
+            if serializer.is_valid():
+                if school_id:
+                    found_school = School.objects.filter(id=school_id).first()
+                    if not found_school:
+                        return ApiResponse.error(
+                            error='School does not exist',
+                            http_status=status.HTTP_400_BAD_REQUEST
+                        )
+                    serializer.save(updated_by_id=request.user.id, school_id=school_id)  # Set updated_by
+                else:
+                    serializer.save(updated_by_id=request.user.id)  # Set updated_by
+                response = serializer.data
+                return ApiResponse.success(
+                    data=response,
+                    message='Wallet Updated Successfully'
+                )
+            return ApiResponse.error(http_data=serializer.errors)
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Wallet Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error updating wallet: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def delete(self, request, wallet_id):
+        if request.user.role != 'admin':
+            return ApiResponse.error(
+                error='You do not have permission to delete this resource',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
+        try:
+            ulid_obj = ULID.from_str(wallet_id.upper())
+            wallet = Wallet.objects.get(id=str(ulid_obj))
+            wallet.delete()
+            return ApiResponse.success(
+                message='Wallet Deleted Successfully',
+                http_status=status.HTTP_204_NO_CONTENT
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Wallet Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error deleting wallet: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class AccountBalanceView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            user_id = request.query_params.get('user_id', request.user.id)
+            wallet = Wallet.objects.get(user_id=str(user_id))
+            if not wallet:
+                return ApiResponse.error(
+                    error='Wallet Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            return ApiResponse.success(
+                data=WalletRelationSerializer(wallet).data,
+                message='Account Balance Retrieved Successfully'
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Wallet Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error retrieving account balance: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class FundWalletView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data.copy()
+            amount = data.get('amount')
+            receiver_id = data.get('receiver_id', request.user.id)
+            if not receiver_id:
+                receiver_id = request.user.id
+
+            wallet = Wallet.objects.get(user_id=str(receiver_id))
+            if not wallet:
+                return ApiResponse.error(
+                    error='Wallet Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            if not amount or amount < 100:
+                return ApiResponse.error(
+                    error='Amount must be at least 100',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Update the wallet balance
+            wallet.balance += amount
+            wallet.save()
+
+            # Send Notification to the User
+            Notification.objects.create(
+                creator_id=request.user.id,
+                title='Transaction Alert',
+                content=f'Your account wallet has been funded with: {wallet.currency} {amount}',
+                type='info',
+                users=[str(receiver_id)],  # Store user ID as a string
+            )
+
+            response = Transaction.objects.create(
+                creator_id=request.user.id,
+                receiver_id=receiver_id,
+                payment_type='deposit',
+                payment_method='fund',
+                amount=amount,
+                status='completed',
+                wallet_id=wallet.id,
+                transaction_type='income',
+                description='Internal Wallet Funding'
+            )
+
+            return ApiResponse.success(
+                message='Wallet Funded Successfully',
+                data=TransactionRelationSerializer(response).data,
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Wallet Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error funding wallet: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class TransferFundsView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data.copy()
+            sender_id = data.get('sender_id', request.user.id)
+            receiver_id = data.get('receiver_id')
+            amount = data.get('amount')
+
+            if not sender_id:
+                sender_id = request.user.id
+
+            if not receiver_id or not amount:
+                return ApiResponse.error(
+                    error='Receiver ID and amount are required.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if amount <= 0:
+                return ApiResponse.error(
+                    error='Amount must be greater than 0.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            sender_wallet = Wallet.objects.filter(user_id=sender_id).first()
+            receiver_wallet = Wallet.objects.filter(user_id=receiver_id).first()
+
+            if not sender_wallet:
+                return ApiResponse.error(
+                    error='Sender wallet not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            if not receiver_wallet:
+                return ApiResponse.error(
+                    error='Receiver wallet not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            if sender_wallet.balance < amount:
+                return ApiResponse.error(
+                    error='Insufficient balance in sender\'s wallet.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Perform the transfer
+            sender_wallet.balance -= amount
+            receiver_wallet.balance += amount
+            sender_wallet.save()
+            receiver_wallet.save()
+
+            # Create transaction record
+            transaction = Transaction.objects.create(
+                creator_id=sender_id,
+                receiver_id=receiver_id,
+                payment_type='payment',
+                payment_method='transfer',
+                amount=amount,
+                status='completed',
+                wallet_id=sender_wallet.id,
+                transaction_type='expense',
+                description='Internal Wallet Transfer'
+            )
+
+            receiver = CustomUser.objects.get(id=receiver_id)
+            sender = CustomUser.objects.get(id=sender_id)
+
+            # Send notifications
+            Notification.objects.create(
+                creator_id=sender_id,
+                title='Funds Transfer',
+                content=f'You have successfully transferred {sender_wallet.currency} {amount} to {receiver.first_name} {receiver.last_name}.',
+                type='info',
+                users=[str(sender_id)],
+            )
+
+            Notification.objects.create(
+                creator_id=sender_id,
+                title='Funds Received',
+                content=f'You have received {receiver_wallet.currency} {amount} from {sender.first_name} {sender.last_name}.',
+                type='info',
+                users=[str(receiver_id)],
+            )
+
+            return ApiResponse.success(
+                message='Funds transferred successfully.',
+                data=TransactionRelationSerializer(transaction).data,
+            )
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Wallet not found.',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error transferring funds: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class MakePaymentView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            data = request.data.copy()
+            payer_id = data.get('user_id', request.user.id)
+            amount = data.get('amount')
+            school_id = data.get('school_id')
+            duration = data.get('duration')
+            payment_type = data.get('payment_type')
+            subscription_id = data.get('subscription_id')
+
+            transaction = {
+                'creator_id': request.user.id,
+                'payment_method': 'manual',
+                'transaction_type': 'expense',
+            }
+
+            if not payment_type:
+                payment_type = 'subscription'
+            transaction['payment_type'] = payment_type
+            transaction['description'] = f'Payment for {payment_type}'
+
+            if not payer_id:
+                payer_id = request.user.id
+            transaction['creator_id'] = payer_id
+
+            payer = CustomUser.objects.filter(id=payer_id).first()
+            if not payer:
+                return ApiResponse.error(
+                    error='Payer not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+
+            if not duration or duration not in [1, 4, 12]:
+                return ApiResponse.error(
+                    error='Duration is required and must be in number of months either 1, 4, or 12.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if not amount or amount < 100:
+                return ApiResponse.error(
+                    error='Amount must not be less than 100.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+            transaction['amount'] = amount
+
+            payer_wallet = Wallet.objects.filter(user_id=payer_id).first()
+
+            if not payer_wallet:
+                return ApiResponse.error(
+                    error='Payer wallet not found.',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            if payer.role != 'admin' and payer_wallet.balance < amount:
+                return ApiResponse.error(
+                    error='Insufficient balance in payer\'s wallet.',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+            transaction['wallet_id'] = payer_wallet.id
+
+            if payment_type == 'subscription':
+                school = School.objects.filter(id=school_id).first()
+                if not school:
+                    return ApiResponse.error(
+                        error='School not found for subscription payment.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                transaction['school_id'] = school_id
+                subscription = Subscription.objects.filter(id=subscription_id).first()
+                if not subscription:
+                    return ApiResponse.error(
+                        error='Subscription not found for payment.',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                school.subscription = {
+                    'subscription_id': subscription.id,
+                    'start_date': default_datetime.datetime.now().isoformat(),
+                    'end_date': (default_datetime.datetime.now() + relativedelta(months=duration)).date().isoformat(),
+                    'status': subscription.status,
+                }
+                if payer.role != 'admin':
+                    payer_wallet.balance -= amount
+                    payer_wallet.save()
+                school.save()
+                transaction['status'] = 'completed'
+
+            # Create transaction record
+            transaction_record = Transaction.objects.create(**transaction)
+
+            # Send notifications
+            Notification.objects.create(
+                creator_id=request.user.id,
+                title='Payment Alert',
+                content=f'You have successfully made a payment of {payer_wallet.currency} {amount} for {payment_type}.',
+                type='info',
+                users=[str(payer_id)],
+            )
+
+            return ApiResponse.success(
+                message=f'Payment {payment_type} made successfully.',
+                data=TransactionRelationSerializer(transaction_record).data,
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error making payments: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

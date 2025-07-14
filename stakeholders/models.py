@@ -1,0 +1,169 @@
+from django.db import models
+from api.helpers import ULIDField
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
+
+
+# Create your models here.
+def validate_subjects(value):
+    if not isinstance(value, list):
+        raise ValidationError('Subjects must be a list of strings')
+    for item in value:
+        if not isinstance(item, str):
+            raise ValidationError('Each subject must be a string')
+
+
+def validate_services(value):
+    if not isinstance(value, list):
+        raise ValidationError('Services must be a list of strings')
+    for item in value:
+        if not isinstance(item, str):
+            raise ValidationError('Each service must be a string')
+
+
+def validate_contracts(value):
+    if not isinstance(value, list):
+        raise ValidationError('Contracts must be a list')
+    required_keys = ['id', 'title', 'value', 'start_date', 'end_date', 'status']
+    valid_statuses = ['active', 'completed', 'terminated']
+
+    for contract in value:
+        if not isinstance(contract, dict):
+            raise ValidationError('Each contract must be a dictionary')
+        for key in required_keys:
+            if key not in contract:
+                raise ValidationError(f'Missing required key in contract: {key}')
+        if contract['status'] not in valid_statuses:
+            raise ValidationError(f'Invalid contract status. Must be one of: {", ".join(valid_statuses)}')
+
+
+def validate_performance(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Performance must be a dictionary')
+    required_keys = ['gpa', 'attendance']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key in performance: {key}')
+
+
+def validate_school_fees(value):
+    if not isinstance(value, dict):
+        raise ValidationError('School Fees must be a dictionary')
+
+    required_keys = ['paid', 'total', 'last_payment']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
+
+
+def validate_hostel(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Hostel must be a dictionary')
+
+    required_keys = ['hostel_id', 'room', 'amount_paid', 'date_assigned']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
+
+
+def validate_transport(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Transport must be a dictionary')
+
+    required_keys = ['transport_id', 'seat', 'amount_paid', 'date_assigned']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
+
+
+def validate_children(value):
+    if not isinstance(value, list):
+        raise ValidationError('Children must be a list')
+
+    with transaction.atomic():
+        for child_id in value:
+            if not isinstance(child_id, str):
+                raise ValidationError('Each child ID must be a string')
+
+            try:
+                child = Stakeholder.objects.select_for_update().get(id=child_id)
+                if child.type != 'student':
+                    raise ValidationError(f'Stakeholder {child_id} is not a student')
+            except ObjectDoesNotExist:
+                raise ValidationError(f'Invalid student ID: {child_id}')
+
+
+class Stakeholder(models.Model):
+    STAKEHOLDER_TYPES = [
+        ('teacher', 'Teacher'),
+        ('vendor', 'Vendor'),
+        ('student', 'Student'),
+        ('parent', 'Parent'),
+        ('staff', 'Staff'),
+    ]
+
+    STATUS_CHOICES = [
+        ('active', 'Active'),
+        ('inactive', 'Inactive'),
+    ]
+
+    id = ULIDField(primary_key=True)
+    user = models.OneToOneField('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='user_stakeholders')
+    creator = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='created_stakeholders')
+    updated_by = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='updated_stakeholders')
+    guardian = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependent_students')
+    school = models.ForeignKey('schools.School', on_delete=models.CASCADE, null=True, related_name='school_stakeholders')
+    type = models.CharField(max_length=10, choices=STAKEHOLDER_TYPES)
+    phone = models.CharField(max_length=15, null=True, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
+
+    # Teacher specific fields
+    position = models.CharField(max_length=100, null=True, blank=True)
+    subjects = models.JSONField(default=list, blank=True, validators=[validate_subjects])
+    class_assigned = models.CharField(max_length=50, null=True, blank=True)
+    qualification = models.CharField(max_length=100, null=True, blank=True)
+    salary = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    admission_number = models.CharField(max_length=100, null=True, blank=True)
+    school_fees = models.JSONField(default=dict, null=True, blank=True, validators=[validate_school_fees])
+    hostel = models.JSONField(default=dict, null=True, blank=True, validators=[validate_hostel])
+    transport = models.JSONField(default=dict, null=True, blank=True, validators=[validate_transport])
+
+    # Vendor specific fields
+    business = models.CharField(max_length=100, null=True, blank=True)
+    services = models.JSONField(default=list, blank=True, validators=[validate_services])
+    contracts = models.JSONField(default=list, blank=True, validators=[validate_contracts])
+
+    # Student specific fields
+    grade = models.CharField(max_length=50, null=True, blank=True)
+    age = models.PositiveIntegerField(null=True, blank=True)
+    performance = models.JSONField(default=dict, blank=True, null=True, validators=[validate_performance])
+
+    # Parent specific fields
+    children = models.JSONField(default=list, blank=True, validators=[validate_children])
+    relationship_to_student = models.CharField(max_length=50, null=True, blank=True)
+    occupation = models.CharField(max_length=100, null=True, blank=True)
+    address = models.TextField(null=True, blank=True)
+
+    # Timestamp fields
+    date_joined = models.DateTimeField(null=True, blank=True, default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['school', 'type']),
+            models.Index(fields=['status']),
+        ]
+
+    def __str__(self):
+        return f"{self.type} - {self.id}"
+
+    def clean(self):
+        super().clean()
+        if self.performance is None:
+            self.performance = {}
+        if self.school_fees is None:
+            self.school_fees = {}

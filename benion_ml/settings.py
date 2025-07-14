@@ -37,14 +37,21 @@ DEBUG = True
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
+    "http://127.0.0.1:8080",
     'https://benion-ml-api.onrender.com',
+    'https://lovable.dev',
+    'https://ce0e-197-210-53-148.ngrok-free.app',
+    'https://benion-academia.web.app'
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
 ALLOWED_HOSTS = [
     "benion-ml-api.onrender.com",
+    "lovable.dev",
     "localhost",
     "127.0.0.1",
+    'ce0e-197-210-53-148.ngrok-free.app',
+    'benion-academia.web.app',
 ]
 
 CORS_ALLOW_HEADERS = [
@@ -78,7 +85,20 @@ INSTALLED_APPS = [
     'api',
     'users',
     'chats',
-    'products'
+    'products',
+    'schools',
+    'stakeholders',
+    'notifications',
+    'schedules',
+    'attendances',
+    'wallets',
+    'transactions',
+    'subscriptions',
+    'results',
+    'contact_us',
+    'transports',
+    'hostels',
+    'cbts',
 ]
 
 MIDDLEWARE = [
@@ -238,3 +258,17 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, "static")]
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 APPEND_SLASH = False
+
+# Payment
+PAYSTACK_BASE_URL = os.getenv('PAYSTACK_BASE_URL')
+PAYSTACK_SECRET_KEY = os.getenv('BENION_TECH_TEST_PAYSTACK_SECRET_KEY')
+FLUTTERWAVE_BASE_URL = os.getenv('FLUTTERWAVE_BASE_URL')
+FLUTTERWAVE_SECRET_KEY = os.getenv('BENION_TECH_TEST_SECRET_FLUTTERWAVE_KEY')
+
+FRONTEND_URL = os.getenv('FRONTEND_URL')
+APP_URL = os.getenv('APP_URL')
+
+ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD')
+USER_PASSWORD = os.getenv('USER_PASSWORD')
+
+APP_ENVIRONMENT = os.getenv('APP_ENVIRONMENT')
