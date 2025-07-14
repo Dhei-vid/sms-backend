@@ -12,9 +12,11 @@ class ChatService:
     gemini_1_5_flash = "gemini-1.5-flash"
     llama3_8b_8192 = "llama3-8b-8192"
     llama3_70b_8192 = "llama3-70b-8192"
+    llama_3_3_70b_versatile = "llama-3.3-70b-versatile"
+    llama_3_1_8_b_instant = "llama-3.1-8b-instant"
     mixtral_8x7b_32768 = "mixtral-8x7b-32768"
     GEMINI_MODELS = [gemini_pro, gemini_1_5_flash]
-    GROQ_MODELS = [llama3_8b_8192, llama3_70b_8192, mixtral_8x7b_32768]
+    GROQ_MODELS = [llama3_8b_8192, llama3_70b_8192, mixtral_8x7b_32768, llama_3_3_70b_versatile, llama_3_1_8_b_instant]
 
     CHAT_MODELS = [
         *GEMINI_MODELS,

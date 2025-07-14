@@ -185,7 +185,7 @@ class ChatPostView(AsyncAPIView):
                     # Get AI Title response
                     ai_title_response = await chat_service.generate_chat_title(
                         message=message,
-                        model_type=chat_service.llama3_8b_8192
+                        model_type=chat_service.llama_3_1_8_b_instant
                     )
                     # print(f"AI Title Response: {ai_title_response}")
 
