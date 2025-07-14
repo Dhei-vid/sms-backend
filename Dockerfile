@@ -1,26 +1,27 @@
-# Use the official Python image
 FROM python:3.12.6-slim
 
-# Set the working directory
-WORKDIR /app
-
-# Install system dependencies for PostgreSQL
+# Install system dependencies as root
 RUN apt-get update && apt-get install -y \
     libpq-dev \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy project files
-COPY . .
+# Create a non-root user
+RUN useradd -m appuser && \
+    mkdir -p /app && \
+    chown appuser:appuser /app
 
-# Install Python dependencies
+WORKDIR /app
+
+# Copy files (retain root ownership for pip install)
+COPY --chown=appuser:appuser . .
+
+# Install Python deps as root (required for system-linked packages like psycopg2)
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Make the entrypoint script executable
-RUN chmod +x ./docker-entrypoint.sh
+# Switch to non-root user
+USER appuser
 
-# Run the entrypoint script
+# Run entrypoint and app
 ENTRYPOINT ["./docker-entrypoint.sh"]
-
-# Run the Django server (using gunicorn for production)
 CMD ["gunicorn", "benion_ml.wsgi:application", "-w", "2", "--timeout", "120", "--preload", "-k", "sync", "--bind", "0.0.0.0:8000"]
