@@ -66,6 +66,7 @@ class WelfareSeeder(Seeder):
                             'room': 'Seat 3',
                         },
                     ],
+                    'cost': '5000.00',
                 }
             ]
 
