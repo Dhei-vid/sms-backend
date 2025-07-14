@@ -1,14 +1,29 @@
 from django.urls import path, include
 from .views import LoginView, LogoutView, ChangePasswordView, ForgotPasswordView
 from chats.views import EmbeddingView
+from contact_us.views import RequestDemoView
 
 urlpatterns = [
     path('auth/login', LoginView.as_view(), name='login'),
     path('users', include('users.urls')),
     path('chats', include('chats.urls')),
     path('products', include('products.urls')),
+    path('schools', include('schools.urls')),
+    path('stakeholders', include('stakeholders.urls')),
+    path('notifications', include('notifications.urls')),
+    path('schedules', include('schedules.urls')),
+    path('attendances', include('attendances.urls')),
+    path('wallets', include('wallets.urls')),
+    path('transactions', include('transactions.urls')),
+    path('subscriptions', include('subscriptions.urls')),
+    path('results', include('results.urls')),
+    path('transports', include('transports.urls')),
+    path('hostels', include('hostels.urls')),
+    path('cbts', include('cbts.urls')),
+    path('contact-us', include('contact_us.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
+    path('request-demo', RequestDemoView.as_view(), name='request-demo'),
     path('auth/forgot-password', ForgotPasswordView.as_view(), name='forgot-password'),
     path('embeddings', EmbeddingView.as_view(), name='users-embeddings')
 ]

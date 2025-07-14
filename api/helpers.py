@@ -109,6 +109,8 @@ class ApiResponse:
 
 
 class Utils:
+    admin_email = 'admin@example.com'
+
     @staticmethod
     def generate_random_password(length=8):
         characters = string.ascii_letters + string.digits + string.punctuation
