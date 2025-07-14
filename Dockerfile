@@ -20,6 +20,10 @@ COPY . .
 # Pre-load heavy models
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
 
-CMD ["gunicorn", "benion_ml.wsgi:application", "--bind", "0.0.0.0:8000",
-     "--timeout", "300", "--workers", "1", "--threads", "2",
+CMD ["gunicorn", \
+     "benion_ml.wsgi:application", \
+     "--bind", "0.0.0.0:8000", \
+     "--timeout", "300", \
+     "--workers", "1", \
+     "--threads", "2", \
      "--preload"]
