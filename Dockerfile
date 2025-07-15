@@ -15,22 +15,30 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Set working directory
 WORKDIR /app
 
-# Install PyTorch with explicit versions
+# Install pinned versions of PyTorch and related packages
 RUN pip install --no-cache-dir \
-    torch==2.3.1+cpu \
-    torchvision==0.18.1+cpu \
-    torchaudio==2.3.1 \
+    torch==2.1.2+cpu \
+    torchvision==0.16.2+cpu \
+    torchaudio==2.1.2+cpu \
     --index-url https://download.pytorch.org/whl/cpu
 
 # Install Python dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir sentence-transformers==2.2.2
+
+# Verify installed versions
+RUN python -c "\
+import torch, transformers, sentence_transformers as st; \
+print(f'PyTorch: {torch.__version__}'); \
+print(f'Transformers: {transformers.__version__}'); \
+print(f'Sentence-Transformers: {st.__version__}')"
 
 # Copy application code (with .dockerignore in place)
 COPY . .
 
-# Pre-load ML model (optional - can be moved to entrypoint)
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2', device='cpu')"
+# Make entrypoint executable
+RUN chmod +x docker-entrypoint.sh
 
 # Set entrypoint and default command
 ENTRYPOINT ["./docker-entrypoint.sh"]

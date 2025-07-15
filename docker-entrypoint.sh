@@ -49,6 +49,18 @@ else
     echo "Skipping seeders (set RUN_SEEDERS=true to enable)"
 fi
 
+# Load ML model (moved from Dockerfile build step)
+echo "⚙️ Loading ML model..."
+python -c "
+try:
+    from sentence_transformers import SentenceTransformer
+    model = SentenceTransformer('all-MiniLM-L6-v2', device='cpu')
+    print(f'✅ Model loaded on device: {model.device}')
+except Exception as e:
+    print(f'❌ Model loading failed: {e}')
+    raise
+"
+
 # Collect static files
 echo "📁 Collecting static files..."
 python manage.py collectstatic --noinput --clear
