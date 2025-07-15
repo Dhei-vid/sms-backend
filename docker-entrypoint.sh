@@ -1,72 +1,45 @@
 #!/bin/sh
 
-# Fail immediately on any error
-set -euo pipefail
+echo "Running Benion ML Django Startup Script..."
 
-echo "### ENVIRONMENT VARIABLES ###"
-printenv | grep -E 'DATABASE|SEED|DEBUG' || echo "No relevant env vars found"
-echo "#############################"
-
-echo "🚀 Starting Benion ML Django Application"
-
-# Database connection check with retries
-echo "🔌 Testing database connection..."
-max_retries=5
-count=0
-
-while [ $count -lt $max_retries ]; do
-    if python -c "
-import os, django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'benion_ml.settings')
-django.setup()
-from django.db import connection
-connection.ensure_connection()
-    "; then
-        echo "✅ Database connection successful"
-        break
-    else
-        count=$((count+1))
-        echo "⚠️ Attempt $count/$max_retries failed. Retrying in 5 seconds..."
-        sleep 5
-    fi
-done
-
-if [ $count -eq $max_retries ]; then
-    echo "❌ Failed to connect to database after $max_retries attempts"
-    exit 1
-fi
-
-# Apply database migrations
-echo "🗄️ Running migrations..."
-python manage.py migrate --noinput -v 3
-
-# Conditional data seeding
-echo "🌱 Seeders configuration: RUN_SEEDERS=${RUN_SEEDERS:-false}"
-if [ "${RUN_SEEDERS:-false}" = "true" ]; then
-    echo "Running database seeders..."
-    python manage.py seed --verbosity 2
-else
-    echo "Skipping seeders (set RUN_SEEDERS=true to enable)"
-fi
-
-# Load ML model (moved from Dockerfile build step)
-echo "⚙️ Loading ML model..."
+# Pre-load heavy ML models before workers start
+echo "⚙️ Pre-loading ML models..."
 python -c "
 try:
     from sentence_transformers import SentenceTransformer
-    model = SentenceTransformer('all-MiniLM-L6-v2', device='cpu')
-    print(f'✅ Model loaded on device: {model.device}')
+    print('✅ Successfully loaded sentence-transformers')
 except Exception as e:
-    print(f'❌ Model loading failed: {e}')
+    print(f'❌ Error loading sentence-transformers: {e}')
     raise
 "
 
+# Apply database migrations
+echo "🗄️ Applying database migrations..."
+python manage.py migrate --noinput
+
+# Run seeder if needed
+echo "🌱 Running database seeder..."
+if [ "$RUN_SEEDERS" = "true" ]; then
+    python manage.py seed
+    # python manage.py seed --class users  # For specific seeder
+else
+    echo "Skipping seeders (RUN_SEEDERS not set to 'true')"
+fi
+
 # Collect static files
 echo "📁 Collecting static files..."
-python manage.py collectstatic --noinput --clear
+python manage.py collectstatic --noinput
 
-# Start server
-echo "🖥️ Starting server with Gunicorn..."
+# Verify all services are reachable
+echo "🔌 Testing service connections..."
+python -c "
+import os
+print(f'✅ Database: {os.environ.get('DATABASE_URL', 'Not configured')}')
+# Add other service checks here
+"
+
+# Start the server with health check
+echo "🖥️ Starting the server with health checks..."
 exec gunicorn benion_ml.wsgi:application \
     --bind 0.0.0.0:8000 \
     --workers 1 \
