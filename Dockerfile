@@ -21,8 +21,12 @@ COPY . .
 # Pre-load heavy models
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
 
-# Set entrypoint and default command
+# 1. First make it executable (build phase)
+RUN chmod +x docker-entrypoint.sh
+
+# 2. Then set it as entrypoint (runtime)
 ENTRYPOINT ["./docker-entrypoint.sh"]
+
 CMD ["gunicorn", "benion_ml.wsgi:application", \
     "--bind", "0.0.0.0:8000", \
     "--timeout", "300", \
