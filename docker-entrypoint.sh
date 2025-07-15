@@ -1,57 +1,60 @@
 #!/bin/sh
 
+# Fail immediately on any error
+set -euo pipefail
+
 echo "### ENVIRONMENT VARIABLES ###"
-printenv | grep -E 'DATABASE|RUN_SEEDERS'
+printenv | grep -E 'DATABASE|SEED|DEBUG' || echo "No relevant env vars found"
 echo "#############################"
 
-echo "Running Benion ML Django Startup Script..."
+echo "🚀 Starting Benion ML Django Application"
 
-# Verify database connection
+# Database connection check with retries
 echo "🔌 Testing database connection..."
-python -c "
-import django
-from django.db import connection
-try:
-    connection.ensure_connection()
-    print('✅ Database connection successful')
-except Exception as e:
-    print(f'❌ Database connection failed: {e}')
-    raise
-"
+max_retries=5
+count=0
 
-# Pre-load heavy ML models
-echo "⚙️ Pre-loading ML models..."
-python -c "
-try:
-    from sentence_transformers import SentenceTransformer
-    print('✅ Successfully loaded sentence-transformers')
-except Exception as e:
-    print(f'❌ Error loading sentence-transformers: {e}')
-    raise
-"
+while [ $count -lt $max_retries ]; do
+    if python -c "
+import os, django
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'benion_ml.settings')
+django.setup()
+from django.db import connection
+connection.ensure_connection()
+    "; then
+        echo "✅ Database connection successful"
+        break
+    else
+        count=$((count+1))
+        echo "⚠️ Attempt $count/$max_retries failed. Retrying in 5 seconds..."
+        sleep 5
+    fi
+done
+
+if [ $count -eq $max_retries ]; then
+    echo "❌ Failed to connect to database after $max_retries attempts"
+    exit 1
+fi
 
 # Apply database migrations
-echo "🔍 Checking for migrations..."
-python manage.py showmigrations
-
-echo "🗄️ Applying database migrations..."
+echo "🗄️ Running migrations..."
 python manage.py migrate --noinput -v 3
 
-# Run seeder if needed
-echo "🌱 Checking seeders configuration..."
-if [ "$RUN_SEEDERS" = "true" ]; then
+# Conditional data seeding
+echo "🌱 Seeders configuration: RUN_SEEDERS=${RUN_SEEDERS:-false}"
+if [ "${RUN_SEEDERS:-false}" = "true" ]; then
     echo "Running database seeders..."
-    python manage.py seed
+    python manage.py seed --verbosity 2
 else
-    echo "Skipping seeders (RUN_SEEDERS=$RUN_SEEDERS)"
+    echo "Skipping seeders (set RUN_SEEDERS=true to enable)"
 fi
 
 # Collect static files
 echo "📁 Collecting static files..."
-python manage.py collectstatic --noinput
+python manage.py collectstatic --noinput --clear
 
-# Start the server
-echo "🖥️ Starting the server..."
+# Start server
+echo "🖥️ Starting server with Gunicorn..."
 exec gunicorn benion_ml.wsgi:application \
     --bind 0.0.0.0:8000 \
     --workers 1 \
