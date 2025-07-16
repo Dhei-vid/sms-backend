@@ -13,30 +13,30 @@ except Exception as e:
     raise
 "
 
-# Apply database migrations
-echo "🗄️ Applying database migrations..."
-python manage.py migrate --noinput
-
 # Run seeder if needed
 echo "🌱 Running database seeder..."
 if [ "$RUN_SEEDERS" = "true" ]; then
+    # Apply database migrations
+    echo "🗄️ Applying database migrations..."
+    python manage.py migrate --noinput
+
     python manage.py seed
     # python manage.py seed --class users  # For specific seeder
+
+    # Collect static files
+    echo "📁 Collecting static files..."
+    python manage.py collectstatic --noinput
+
+    # Verify all services are reachable
+    echo "🔌 Testing service connections..."
+    python -c "
+    import os
+    print(f'✅ Database: {os.environ.get('DATABASE_URL', 'Not configured')}')
+    # Add other service checks here
+    "
 else
     echo "Skipping seeders (RUN_SEEDERS not set to 'true')"
 fi
-
-# Collect static files
-echo "📁 Collecting static files..."
-python manage.py collectstatic --noinput
-
-# Verify all services are reachable
-echo "🔌 Testing service connections..."
-python -c "
-import os
-print(f'✅ Database: {os.environ.get('DATABASE_URL', 'Not configured')}')
-# Add other service checks here
-"
 
 # Start the server with health check
 echo "🖥️ Starting the server with health checks..."
