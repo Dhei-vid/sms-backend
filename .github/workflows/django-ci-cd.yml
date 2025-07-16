@@ -36,6 +36,9 @@ jobs:
     needs: test  # This ensures deployment only runs if tests pass
     runs-on: ubuntu-latest
 
+    # Add this condition to only run on main branch pushes
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
     steps:
     - name: Trigger Deploy to Render
       env:

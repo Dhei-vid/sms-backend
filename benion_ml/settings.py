@@ -273,3 +273,4 @@ USER_PASSWORD = os.getenv('USER_PASSWORD')
 
 APP_ENVIRONMENT = os.getenv('APP_ENVIRONMENT')
 ALLOW_EMBEDDING = os.getenv('ALLOW_EMBEDDING', 'false').lower() == 'true'
+KEEP_SERVER_AWAKE = os.getenv('KEEP_SERVER_AWAKE', 'false').lower() == 'true'

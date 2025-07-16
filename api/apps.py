@@ -9,7 +9,7 @@ class ApiConfig(AppConfig):
     name = 'api'
 
     def ready(self):
-        if settings.APP_ENVIRONMENT == 'production':
+        if settings.APP_ENVIRONMENT == 'production' and settings.KEEP_SERVER_AWAKE:
             def keep_server_awake():
                 def send_request():
                     try:
