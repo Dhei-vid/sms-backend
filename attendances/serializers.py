@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import Attendance
 from users.serializers import UserBasicSerializer
 from schools.serializers import SchoolBasicSerializer
-from stakeholders.serializers import StakeholderBasicSerializer
+from stakeholders.serializers import StakeholderRelationSerializer
 from stakeholders.models import Stakeholder
 from django.core.exceptions import ValidationError
 from django.core.exceptions import ObjectDoesNotExist
@@ -33,7 +33,7 @@ class AttendanceRelationSerializer(serializers.ModelSerializer):
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
     school = SchoolBasicSerializer(read_only=True)
-    stakeholder = StakeholderBasicSerializer(read_only=True)
+    stakeholder = StakeholderRelationSerializer(read_only=True)
     """
     Serializer for the CustomUser model.
     """

@@ -21,14 +21,7 @@ class NotificationsView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        # queryset = Notification.objects.all()
-        if self.request.user.role in ['admin', 'moderator']:
-            queryset = Notification.objects.all()
-        else:
-            if self.request.user.school_id:
-                queryset = Notification.objects.filter(school_id=self.request.user.school_id)
-            else:
-                queryset = Notification.objects.none()
+        queryset = Notification.objects.all()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):

@@ -272,3 +272,4 @@ ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD')
 USER_PASSWORD = os.getenv('USER_PASSWORD')
 
 APP_ENVIRONMENT = os.getenv('APP_ENVIRONMENT')
+ALLOW_EMBEDDING = os.getenv('ALLOW_EMBEDDING', 'false').lower() == 'true'

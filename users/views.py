@@ -164,7 +164,7 @@ class UsersView(ListCreateAPIView):
                     creator_id=request.user.id,
                     title='Welcome to the System',
                     content=f'Your account has been created. Your default password is: {default_password}',
-                    type='info',
+                    type='success',
                     users=[str(user.id)],  # Store user ID as a string
                 )
 
@@ -383,7 +383,7 @@ class BulkUsersAddView(APIView):
                                 creator_id=request.user.id,
                                 title='Welcome to the System',
                                 content=f'Your account has been created. Your default password is: {bulk_default_password}',
-                                type='info',
+                                type='success',
                                 users=[str(saved_result.id)],  # Store user ID as a string
                             )
 

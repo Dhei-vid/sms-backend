@@ -11,6 +11,7 @@ from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
+from notifications.models import Notification
 
 
 # Create your views here.
@@ -73,6 +74,12 @@ class SchedulesView(ListCreateAPIView):
                         serializer.save(
                             creator_id=request.user.id,  # Set creator directly here
                         )
+                    Notification.objects.create(
+                        creator_id=request.user.id,
+                        title=data['title'],
+                        content=data['description'],
+                        type='info',
+                    )
                     response_data = serializer.data
 
                     return ApiResponse.success(

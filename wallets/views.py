@@ -265,7 +265,7 @@ class FundWalletView(APIView):
                 creator_id=request.user.id,
                 title='Transaction Alert',
                 content=f'Your account wallet has been funded with: {wallet.currency} {amount}',
-                type='info',
+                type='success',
                 users=[str(receiver_id)],  # Store user ID as a string
             )
 
@@ -371,7 +371,7 @@ class TransferFundsView(APIView):
                 creator_id=sender_id,
                 title='Funds Transfer',
                 content=f'You have successfully transferred {sender_wallet.currency} {amount} to {receiver.first_name} {receiver.last_name}.',
-                type='info',
+                type='success',
                 users=[str(sender_id)],
             )
 
@@ -379,7 +379,7 @@ class TransferFundsView(APIView):
                 creator_id=sender_id,
                 title='Funds Received',
                 content=f'You have received {receiver_wallet.currency} {amount} from {sender.first_name} {sender.last_name}.',
-                type='info',
+                type='success',
                 users=[str(receiver_id)],
             )
 
@@ -496,7 +496,7 @@ class MakePaymentView(APIView):
                 creator_id=request.user.id,
                 title='Payment Alert',
                 content=f'You have successfully made a payment of {payer_wallet.currency} {amount} for {payment_type}.',
-                type='info',
+                type='success',
                 users=[str(payer_id)],
             )
 

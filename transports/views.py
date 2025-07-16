@@ -302,7 +302,7 @@ class AssignTransportView(APIView):
                 creator_id= request.user.id,
                 title='Bus Seat Assigned',
                 content=f'You have been assigned seat {seat} in bus {found_transport.number}.',
-                type='info',
+                type='success',
                 users=[str(found_stakeholder.user_id)],
             )
 

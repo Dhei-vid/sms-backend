@@ -298,7 +298,7 @@ class AssignHostelView(APIView):
                 creator_id=request.user.id,
                 title='Hostel Room Assigned',
                 content=f'You have been assigned room {room} in hostel {found_hostel.name}.',
-                type='info',
+                type='success',
                 users=[str(found_stakeholder.user_id)],
             )
 

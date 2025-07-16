@@ -50,7 +50,10 @@ class ExamResultView(ListCreateAPIView):
     def post(self, request):
         serializer = ExamResultSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
-            serializer.save(creator=request.user)
+            if request.data.get('school_id'):
+                serializer.save(creator=request.user, school_id=request.data['school_id'])
+            else:
+                serializer.save(creator=request.user)
             return ApiResponse.success(
                 data=serializer.data,
                 message='Exam Result Submitted Successfully',
@@ -76,7 +79,10 @@ class ExamResultDetailView(APIView):
             return ApiResponse.error(error='Exam result not found', http_status=status.HTTP_404_NOT_FOUND)
         serializer = ExamResultSerializer(exam_result, data=request.data, partial=True)
         if serializer.is_valid():
-            serializer.save(updated_by=request.user)
+            if request.data.get('school_id'):
+                serializer.save(updated_by=request.user, school_id=request.data['school_id'])
+            else:
+                serializer.save(updated_by=request.user)
             return ApiResponse.success(
                 data=serializer.data,
                 message='Exam result updated successfully',
@@ -108,6 +114,8 @@ class RecordExamResultView(APIView):
         exam_results = data.get('results')
         successful_results = []
 
+        print(f'Exam Results: {exam_results}')
+
         if not exam_results:
             return ApiResponse.error(
                 http_status=status.HTTP_400_BAD_REQUEST,
@@ -120,7 +128,10 @@ class RecordExamResultView(APIView):
                 # print(f'Recording exam result: {result}')
                 serializer = ExamResultSerializer(data=result, context={'request': request})
                 if serializer.is_valid():
-                    saved_result = serializer.save(creator=request.user)
+                    if result['school_id']:
+                        saved_result = serializer.save(creator=request.user, school_id=result['school_id'])
+                    else:
+                        saved_result = serializer.save(creator=request.user)
                     # print(f'Exam result saved: {saved_result}')
                     successful_results.append(serializer.data)
                 else:

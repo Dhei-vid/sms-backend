@@ -26,56 +26,56 @@ def validate_services(value):
 def validate_contracts(value):
     if not isinstance(value, list):
         raise ValidationError('Contracts must be a list')
-    required_keys = ['id', 'title', 'value', 'start_date', 'end_date', 'status']
-    valid_statuses = ['active', 'completed', 'terminated']
+    # required_keys = ['id', 'title', 'value', 'start_date', 'end_date', 'status']
+    # valid_statuses = ['active', 'completed', 'terminated']
 
     for contract in value:
         if not isinstance(contract, dict):
             raise ValidationError('Each contract must be a dictionary')
-        for key in required_keys:
-            if key not in contract:
-                raise ValidationError(f'Missing required key in contract: {key}')
-        if contract['status'] not in valid_statuses:
-            raise ValidationError(f'Invalid contract status. Must be one of: {", ".join(valid_statuses)}')
+        # for key in required_keys:
+        #     if key not in contract:
+        #         raise ValidationError(f'Missing required key in contract: {key}')
+        # if contract['status'] not in valid_statuses:
+        #     raise ValidationError(f'Invalid contract status. Must be one of: {", ".join(valid_statuses)}')
 
 
 def validate_performance(value):
     if not isinstance(value, dict):
         raise ValidationError('Performance must be a dictionary')
-    required_keys = ['gpa', 'attendance']
-    for key in required_keys:
-        if key not in value:
-            raise ValidationError(f'Missing required key in performance: {key}')
+    # required_keys = ['gpa', 'attendance']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key in performance: {key}')
 
 
 def validate_school_fees(value):
     if not isinstance(value, dict):
         raise ValidationError('School Fees must be a dictionary')
 
-    required_keys = ['paid', 'total', 'last_payment']
-    for key in required_keys:
-        if key not in value:
-            raise ValidationError(f'Missing required key: {key}')
+    # required_keys = ['paid', 'total', 'last_payment']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key: {key}')
 
 
 def validate_hostel(value):
     if not isinstance(value, dict):
         raise ValidationError('Hostel must be a dictionary')
 
-    required_keys = ['hostel_id', 'room', 'amount_paid', 'date_assigned']
-    for key in required_keys:
-        if key not in value:
-            raise ValidationError(f'Missing required key: {key}')
+    # required_keys = ['hostel_id', 'room', 'amount_paid', 'date_assigned']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key: {key}')
 
 
 def validate_transport(value):
     if not isinstance(value, dict):
         raise ValidationError('Transport must be a dictionary')
 
-    required_keys = ['transport_id', 'seat', 'amount_paid', 'date_assigned']
-    for key in required_keys:
-        if key not in value:
-            raise ValidationError(f'Missing required key: {key}')
+    # required_keys = ['transport_id', 'seat', 'amount_paid', 'date_assigned']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key: {key}')
 
 
 def validate_children(value):
