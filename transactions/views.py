@@ -18,6 +18,7 @@ from django.http import HttpResponseRedirect
 from django.conf import settings
 from notifications.models import Notification
 from decimal import Decimal
+from api.permissions import HasPermission
 
 frontend_url = settings.FRONTEND_URL
 
@@ -66,11 +67,15 @@ class TransactionsView(ListCreateAPIView):
         if self.request.user.role in ['admin', 'moderator']:
             queryset = Transaction.objects.all()
         else:
-            found_wallet = Wallet.objects.filter(user_id=self.request.user.id).first()
-            if found_wallet:
-                queryset = Transaction.objects.filter(wallet_id=found_wallet.id)
+            school = School.objects.filter(id=self.request.user.school_id).first()
+            if school and 'get' in HasPermission.TransactionView.__dict__ and HasPermission.TransactionView.get in self.request.user.permissions:
+                queryset = Transaction.objects.filter(school_id=school.id)
             else:
-                queryset = Transaction.objects.none()
+                found_wallet = Wallet.objects.filter(user_id=self.request.user.id).first()
+                if found_wallet:
+                    queryset = Transaction.objects.filter(wallet_id=found_wallet.id)
+                else:
+                    queryset = Transaction.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):

@@ -240,6 +240,7 @@ class FundWalletView(APIView):
             data = request.data.copy()
             amount = data.get('amount')
             receiver_id = data.get('receiver_id', request.user.id)
+            school_id = data.get('school_id')
             if not receiver_id:
                 receiver_id = request.user.id
 
@@ -281,6 +282,14 @@ class FundWalletView(APIView):
                 description='Internal Wallet Funding'
             )
 
+            if not school_id:
+                school_id = request.user.school_id
+
+            school = School.objects.filter(id=school_id).first()
+            if school:
+                response.school_id = school.id
+                response.save()
+
             return ApiResponse.success(
                 message='Wallet Funded Successfully',
                 data=TransactionRelationSerializer(response).data,
@@ -306,6 +315,7 @@ class TransferFundsView(APIView):
             data = request.data.copy()
             sender_id = data.get('sender_id', request.user.id)
             receiver_id = data.get('receiver_id')
+            school_id = data.get('school_id')
             amount = data.get('amount')
 
             if not sender_id:
@@ -362,6 +372,14 @@ class TransferFundsView(APIView):
                 transaction_type='expense',
                 description='Internal Wallet Transfer'
             )
+
+            if not school_id:
+                school_id = request.user.school_id
+
+            school = School.objects.filter(id=school_id).first()
+            if school:
+                transaction.school_id = school.id
+                transaction.save()
 
             receiver = CustomUser.objects.get(id=receiver_id)
             sender = CustomUser.objects.get(id=sender_id)
