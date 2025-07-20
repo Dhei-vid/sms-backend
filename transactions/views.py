@@ -69,6 +69,7 @@ class TransactionsView(ListCreateAPIView):
         else:
             school = School.objects.filter(id=self.request.user.school_id).first()
             if school and 'get' in HasPermission.TransactionView.__dict__ and HasPermission.TransactionView.get in self.request.user.permissions:
+            # if school:
                 queryset = Transaction.objects.filter(school_id=school.id)
             else:
                 found_wallet = Wallet.objects.filter(user_id=self.request.user.id).first()
