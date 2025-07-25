@@ -68,7 +68,7 @@ class ScheduleSeeder(Seeder):
                         title=schedule_data['title'],
                         content=schedule_data['description'],
                         type='info',
-                        classes=['jss-1', 'jss-2', 'jss-3', 'sss-1', 'sss-2',  'sss-3'],
+                        classes=['JSS 1', 'JSS 2', 'JSS 3', 'SSS 1', 'SSS 2', 'SSS 3'],
                     )
                     self.log_success(f"Created schedule: {schedule_data['title']} ({schedule_data['date']})")
                 else:

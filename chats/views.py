@@ -19,6 +19,7 @@ from users.models import CustomUser
 import uuid
 
 allow_embedding = settings.ALLOW_EMBEDDING
+app_env = settings.APP_ENVIRONMENT
 
 if allow_embedding:
     embedding_service = EmbeddingService()
@@ -170,6 +171,8 @@ class ChatPostView(AsyncAPIView):
 
     async def post(self, request):
         serializer = ChatRequestSerializer(data=request.data)
+        if app_env  == 'development':
+            print(f"Request Data: {request.data}")
         user = request.user
         if serializer.is_valid():
             data = serializer.validated_data
@@ -190,32 +193,39 @@ class ChatPostView(AsyncAPIView):
                         message=message,
                         model_type=chat_service.llama_3_1_8_b_instant
                     )
-                    # print(f"AI Title Response: {ai_title_response}")
+                    if app_env == 'development':
+                        print(f"AI Title Response: {ai_title_response}")
 
                     if not ai_title_response['success']:
                         raise Exception(ai_title_response['message'])
                     # return ApiResponse.error(error='Title cannot be empty', http_status=status.HTTP_400_BAD_REQUEST)
-                    # print(f"Chat Title Response: {ai_title_response}")
+                    if app_env == 'development':
+                        print(f"Chat Title Response: {ai_title_response}")
                     response_title = ai_title_response['data']['message']
-                    # print(f"Chat Response Title: {response_title}")
+                    if app_env == 'development':
+                        print(f"Chat Response Title: {response_title}")
                     chat_title =  f"{response_title.strip('"\\')} - {timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}"
-                    # print(f"Chat Title: {chat_title}")
+                    if app_env == 'development':
+                        print(f"Chat Title: {chat_title}")
 
                 # Handle chat and history based on save_chat flag
                 if save_chat:
                     # Create or retrieve chat
                     if chat_id:
                         chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), participants=user)
-                        # print(f"Chat ID Found: {chat}")
+                        if app_env == 'development':
+                            print(f"Chat ID Found: {chat}")
                     else:
                         chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id)
                         await sync_to_async(chat.participants.add)(user)
-                        # print(f"Chat ID Not Found: {chat}")
+                        if app_env == 'development':
+                            print(f"Chat ID Not Found: {chat}")
 
                     # Get history from database
                     history_messages = await sync_to_async(list)(
                         Message.objects.filter(chat=chat).order_by('created_at'))
-                    # print(f"History Messages: {history_messages}")
+                    if app_env == 'development':
+                        print(f"History Messages: {history_messages}")
                     history = [
                         {
                             'role': msg.role,
@@ -230,24 +240,29 @@ class ChatPostView(AsyncAPIView):
                     chat = None
                     history_messages = []
 
-                # print(f"History: {history}")
+                if app_env == 'development':
+                    print(f"History: {history}")
 
                 # Get AI user
                 if model_type in chat_service.GEMINI_MODELS and chat_service.gemini:
                     ai_user = await sync_to_async(CustomUser.objects.get)(username="gemini")
-                    # print(f"Gemini User: {ai_user}")
+                    if app_env == 'development':
+                        print(f"Gemini User: {ai_user}")
                 elif model_type in chat_service.GROQ_MODELS and chat_service.groq:
                     ai_user = await sync_to_async(CustomUser.objects.get)(username="groq")
-                    # print(f"Groq User: {ai_user}")
+                    if app_env == 'development':
+                        print(f"Groq User: {ai_user}")
                 else:
-                    # print("No AI User Found for the specified model type")
+                    if app_env == 'development':
+                        print("No AI User Found for the specified model type")
                     raise Exception("Model User Not Found")
 
                 if save_chat and chat:
                     # Add AI user to participants if saving
                     is_participant = await sync_to_async(chat.participants.filter(id=ai_user.id).exists)()
                     if not is_participant:
-                        # print(f"Adding AI user {ai_user.username} to chat participants")
+                        if app_env == 'development':
+                            print(f"Adding AI user {ai_user.username} to chat participants")
                         await sync_to_async(chat.participants.add)(ai_user)
 
                     # Create user message
@@ -258,13 +273,15 @@ class ChatPostView(AsyncAPIView):
                         role=user_role,
                         model_type=model_type
                     )
-                    # print(f"User message created: {user_message}")
+                    if app_env == 'development':
+                        print(f"User message created: {user_message}")
 
                 # Inside ChatPostView.post method
                 embedded_context = None
                 if allow_embedding and use_embedded_data:
                     similar_docs = await embedding_service.similarity_search(message)
-                    # print(f"Similar Docs: {similar_docs}")
+                    if app_env == 'development':
+                        print(f"Similar Docs: {similar_docs}")
                     if similar_docs['success'] and similar_docs['data'] and len(similar_docs['data']) > 0:
                         embedded_context = similar_docs['data'][0]['content']
                     else:
@@ -279,7 +296,8 @@ class ChatPostView(AsyncAPIView):
                     use_embedded_data=use_embedded_data,
                     embedded_context=embedded_context if 'embedded_context' in locals() else None
                 )
-                # print(f"AI Response: {ai_response}")
+                if app_env == 'development':
+                    print(f"AI Response: {ai_response}")
 
                 if not ai_response['success']:
                     raise Exception(ai_response['message'])
@@ -293,7 +311,8 @@ class ChatPostView(AsyncAPIView):
                         role=ai_response['data']['role'],
                         model_type=ai_response['data']['model_type']
                     )
-                    # print(f"AI message created: {ai_message}")
+                    if app_env == 'development':
+                        print(f"AI message created: {ai_message}")
 
                     # Update chat title if needed
                     # if not history_messages:
@@ -395,12 +414,21 @@ class ChatPostView(AsyncAPIView):
                 )
 
             except Exception as e:
-                # print(f"Error in chat processing: {str(e)}")
+                if app_env == 'development':
+                    print(f"Error in chat processing: {str(e)}")
                 return await ApiResponse.async_error(
                     error=str(e),
                     data=None,
                     http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
                 )
+        else:
+            if app_env == 'development':
+                print(f"Serializer Errors: {serializer.errors}")
+            return await ApiResponse.async_error(
+                error='Invalid data provided',
+                http_status=status.HTTP_400_BAD_REQUEST,
+                data=serializer.errors
+            )
 
 
 class ChatDetailView(APIView):

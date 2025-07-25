@@ -48,7 +48,9 @@ class ChatRequestSerializer(serializers.Serializer):
     attachments = serializers.ListField(
         child=serializers.CharField(),
         required=False,
-        default=list
+        default=list,
+        # allow_empty=True,
+        # allow_null=True,
     )
     content_type = serializers.CharField(
         required=False,

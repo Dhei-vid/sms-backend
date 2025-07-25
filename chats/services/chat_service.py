@@ -6,6 +6,8 @@ import os
 from rest_framework.exceptions import APIException
 from typing import List, Dict, Optional
 
+app_env = settings.APP_ENVIRONMENT
+
 
 class ChatService:
     gemini_pro = "gemini-1.5-pro"
@@ -44,6 +46,8 @@ class ChatService:
                 'data': formatted
             }
         except Exception as e:
+            if app_env == 'development':
+                print(f"Error formatting history: {str(e)}")
             return {
                 'success': False,
                 'message': f'Error formatting history: {str(e)}',
@@ -64,7 +68,8 @@ class ChatService:
                     'role': 'system',
                     'message': f"Here is some relevant context:\n{embedded_context}"
                 })
-                # print(f"Using embedded history: {history}")
+                if app_env == 'development':
+                    print(f"Using embedded history: {history}")
 
             formatted_history_response = self.format_history(history)
             if not formatted_history_response['success']:
@@ -73,7 +78,8 @@ class ChatService:
             formatted_history = formatted_history_response['data']
 
             if model_type in self.GEMINI_MODELS and self.gemini:
-                # print(f"Using Gemini model: {model_type}")
+                if app_env == 'development':
+                    print(f"Using Gemini model: {model_type}")
                 model = self.gemini(model=model_type, temperature=0.7)
                 response = await model.agenerate([HumanMessage(content=message)])
                 return {
@@ -87,12 +93,15 @@ class ChatService:
                 }
 
             elif model_type in self.GROQ_MODELS and self.groq:
-                # print(f"Using Groq model: {model_type}")
+                if app_env == 'development':
+                    print(f"Using Groq model: {model_type}")
                 model = self.groq(model_name=model_type, temperature=0.7)
                 messages = formatted_history + [HumanMessage(content=message)]
-                # print(f"Messages for Groq model: {messages}")
+                if app_env == 'development':
+                    print(f"Messages for Groq model: {messages}")
                 response = await model.agenerate([messages])  # Note: using agenerate with list of messages
-                # print(f"Response from Groq model: {response}")
+                if app_env == 'development':
+                    print(f"Response from Groq model: {response}")
 
                 # Extract the message content from the response
                 generation = response.generations[0][0]
@@ -121,6 +130,8 @@ class ChatService:
                 }
 
         except Exception as e:
+            if app_env == 'development':
+                print(f"Error in send_chat: {str(e)}")
             return {
                 'success': False,
                 'message': f'Error in send_chat: {str(e)}',
@@ -144,12 +155,15 @@ class ChatService:
                 return formatted_history_response
 
             formatted_history = formatted_history_response['data']
-            # print(f"Using model: {model_type}")
+            if app_env == 'development':
+                print(f"Using model: {model_type}")
             model = self.groq(model_name=model_type, temperature=0.7)
             messages = formatted_history + [HumanMessage(content=message)]
-            # print(f"Messages for model: {messages}")
+            if app_env == 'development':
+                print(f"Messages for model: {messages}")
             response = await model.agenerate([messages])  # Note: using agenerate with list of messages
-            # print(f"Response from model: {response}")
+            if app_env == 'development':
+                print(f"Response from model: {response}")
 
             # Extract the message content from the response
             generation = response.generations[0][0]
@@ -171,6 +185,8 @@ class ChatService:
             }
 
         except Exception as e:
+            if app_env == 'development':
+                print(f"Error in generate_chat_title: {str(e)}")
             return {
                 'success': False,
                 'message': f'Error in send_chat: {str(e)}',
