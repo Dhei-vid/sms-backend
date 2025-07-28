@@ -241,6 +241,13 @@ class FundWalletView(APIView):
             amount = data.get('amount')
             receiver_id = data.get('receiver_id', request.user.id)
             school_id = data.get('school_id')
+
+            if request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='You do not have permission to perform this operation',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
+
             if not receiver_id:
                 receiver_id = request.user.id
 
@@ -317,6 +324,12 @@ class TransferFundsView(APIView):
             receiver_id = data.get('receiver_id')
             school_id = data.get('school_id')
             amount = data.get('amount')
+
+            if request.user.role != 'admin' and request.user.id != sender_id:
+                return ApiResponse.error(
+                    error='You do not have permission to perform this operation',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
 
             if not sender_id:
                 sender_id = request.user.id
