@@ -36,6 +36,7 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'grade',
             'age',
             'performance',
+            'bank',
             'children',
             'relationship_to_student',
             'occupation',
@@ -96,6 +97,7 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'grade',
             'age',
             'performance',
+            'bank',
             'children',
             'children_details',  # Nested children details
             'relationship_to_student',

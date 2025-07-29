@@ -51,8 +51,7 @@ def validate_performance(value):
 def validate_school_fees(value):
     if not isinstance(value, dict):
         raise ValidationError('School Fees must be a dictionary')
-
-    # required_keys = ['paid', 'total', 'last_payment']
+    # required_keys = ['paid', 'total', 'expected', 'total_paid', 'total_owed', 'discount', 'last_payment']
     # for key in required_keys:
     #     if key not in value:
     #         raise ValidationError(f'Missing required key: {key}')
@@ -76,6 +75,15 @@ def validate_transport(value):
     # for key in required_keys:
     #     if key not in value:
     #         raise ValidationError(f'Missing required key: {key}')
+
+
+def validate_bank(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Current Bank must be a dictionary')
+    required_keys = ['bank_name', 'bank_code', 'bank_id', 'account_name', 'account_number']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key in current term: {key}')
 
 
 def validate_children(value):
@@ -139,6 +147,7 @@ class Stakeholder(models.Model):
     grade = models.CharField(max_length=50, null=True, blank=True)
     age = models.PositiveIntegerField(null=True, blank=True)
     performance = models.JSONField(default=dict, blank=True, null=True, validators=[validate_performance])
+    bank = models.JSONField(default=dict, null=True, blank=True, validators=[validate_bank])
 
     # Parent specific fields
     children = models.JSONField(default=list, blank=True, validators=[validate_children])

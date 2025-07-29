@@ -25,7 +25,7 @@ class StakeholderAdmin(admin.ModelAdmin):
             'fields': ('id', 'type', 'phone', 'status', 'user', 'school', 'creator', 'updated_by')
         }),
         ('Teacher Details', {
-            'fields': ('position', 'subjects', 'class_assigned', 'qualification', 'salary'),
+            'fields': ('position', 'subjects', 'class_assigned', 'qualification', 'salary', 'bank'),
             'classes': ('collapse',),
         }),
         ('Vendor Details', {

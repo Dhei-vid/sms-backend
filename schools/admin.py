@@ -16,7 +16,7 @@ class SchoolAdmin(admin.ModelAdmin):
         }),
         ('School Details', {
             'fields': ('established_date', 'accreditation_number', 'license_number',
-                      'student_capacity', 'current_enrollment', 'term')
+                      'student_capacity', 'current_enrollment', 'term', 'bank'),
         }),
         ('Subscription', {
             'fields': ('subscription',),

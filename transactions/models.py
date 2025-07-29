@@ -31,6 +31,7 @@ class Transaction(models.Model):
     description = models.TextField(max_length=225, null=True, blank=True)
     category = models.CharField(max_length=15, null=True, blank=True)
     currency = models.CharField(max_length=10, null=True, blank=True, default='NGN')
+    payment_status = models.CharField(max_length=15, null=True, blank=True, default="not complete")
     status = models.CharField(max_length=15, null=True, blank=True, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

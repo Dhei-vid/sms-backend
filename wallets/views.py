@@ -14,6 +14,7 @@ from schools.models import School
 from django.core.exceptions import ValidationError
 from users.models import CustomUser
 from transactions.models import Transaction
+from stakeholders.models import Stakeholder
 from transactions.serializers import TransactionRelationSerializer
 from notifications.models import Notification
 from subscriptions.models import Subscription
@@ -438,11 +439,13 @@ class MakePaymentView(APIView):
         try:
             data = request.data.copy()
             payer_id = data.get('user_id', request.user.id)
+            receiver_id = data.get('receiver_id')
             amount = data.get('amount')
             school_id = data.get('school_id')
             duration = data.get('duration')
             payment_type = data.get('payment_type')
             subscription_id = data.get('subscription_id')
+            fees_type = data.get('fees_type')
 
             transaction = {
                 'creator_id': request.user.id,
@@ -450,26 +453,15 @@ class MakePaymentView(APIView):
                 'transaction_type': 'expense',
             }
 
-            if not payment_type:
-                payment_type = 'subscription'
-            transaction['payment_type'] = payment_type
-            transaction['description'] = f'Payment for {payment_type}'
-
             if not payer_id:
                 payer_id = request.user.id
             transaction['creator_id'] = payer_id
 
             payer = CustomUser.objects.filter(id=payer_id).first()
-            if not payer:
+            if not payer and payer.role != 'admin':
                 return ApiResponse.error(
                     error='Payer not found.',
                     http_status=status.HTTP_404_NOT_FOUND
-                )
-
-            if not duration or duration not in [1, 4, 12]:
-                return ApiResponse.error(
-                    error='Duration is required and must be in number of months either 1, 4, or 12.',
-                    http_status=status.HTTP_400_BAD_REQUEST
                 )
 
             if not amount or amount < 100:
@@ -486,7 +478,7 @@ class MakePaymentView(APIView):
                     error='Payer wallet not found.',
                     http_status=status.HTTP_404_NOT_FOUND
                 )
-            if payer.role != 'admin' and payer_wallet.balance < amount:
+            if request.user.role != 'admin' and payer_wallet.balance < amount:
                 return ApiResponse.error(
                     error='Insufficient balance in payer\'s wallet.',
                     http_status=status.HTTP_400_BAD_REQUEST
@@ -494,6 +486,15 @@ class MakePaymentView(APIView):
             transaction['wallet_id'] = payer_wallet.id
 
             if payment_type == 'subscription':
+                transaction['payment_type'] = payment_type
+                transaction['description'] = f'Payment for {payment_type}'
+
+                if not duration or duration not in [1, 4, 12]:
+                    return ApiResponse.error(
+                        error='Duration is required and must be in number of months either 1, 4, or 12.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+
                 school = School.objects.filter(id=school_id).first()
                 if not school:
                     return ApiResponse.error(
@@ -513,11 +514,72 @@ class MakePaymentView(APIView):
                     'end_date': (default_datetime.datetime.now() + relativedelta(months=duration)).date().isoformat(),
                     'status': subscription.status,
                 }
-                if payer.role != 'admin':
-                    payer_wallet.balance -= amount
-                    payer_wallet.save()
                 school.save()
-                transaction['status'] = 'completed'
+            elif payment_type == 'fees':
+                transaction['payment_type'] = payment_type
+                transaction['transaction_type'] = 'income'
+                transaction['description'] = f'Payment for {fees_type}' if fees_type else f'Payment for {payment_type}'
+
+                school = School.objects.filter(id=school_id).first()
+                if not school:
+                    return ApiResponse.error(
+                        error='School not found for subscription payment.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                transaction['school_id'] = school_id
+
+                receiver = CustomUser.objects.filter(id=receiver_id).first()
+
+                if not receiver_id or not receiver:
+                    return ApiResponse.error(
+                        error='Receiver not found.',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+
+                stakeholder = Stakeholder.objects.filter(user_id=receiver_id).first()
+                if not stakeholder:
+                    return ApiResponse.error(
+                        error='Student not found for fees payment.',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                transaction['receiver_id'] = receiver_id
+
+                # Ensure school_fees exists and has default values
+                if not hasattr(stakeholder, 'school_fees') or stakeholder.school_fees is None:
+                    stakeholder.school_fees = {
+                        'total_owed': 0,
+                        'total_paid': 0,
+                        'paid': 0,
+                        'last_payment': None,
+                        'discount': 0,
+                        'total': 0
+                    }
+
+                # Initialize if missing
+                # if not hasattr(stakeholder, 'school_fees') or stakeholder.school_fees is None:
+                #     stakeholder.school_fees = {}
+
+                # Update values (with null checks)
+                stakeholder.school_fees = {
+                    'paid': amount,
+                    'total_owed': (stakeholder.school_fees.get('total_owed', 0) or 0) - ((stakeholder.school_fees.get('discount', 0) or 0) + amount),
+                    'total_paid': (stakeholder.school_fees.get('total_paid', 0) or 0) + ((stakeholder.school_fees.get('discount', 0) or 0) + amount),
+                    'last_payment': default_datetime.datetime.now().isoformat(),
+                    'discount': (stakeholder.school_fees.get('discount', 0) or 0),
+                    'total': (stakeholder.school_fees.get('total', 0) or 0),
+                }
+                stakeholder.save()
+            else:
+                return ApiResponse.error(
+                    error='Invalid payment type',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if request.user.role != 'admin':
+                payer_wallet.balance -= amount
+                payer_wallet.save()
+
+            transaction['status'] = 'completed'
 
             # Create transaction record
             transaction_record = Transaction.objects.create(**transaction)
@@ -540,3 +602,4 @@ class MakePaymentView(APIView):
                 error=f'Error making payments: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
