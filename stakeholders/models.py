@@ -103,6 +103,17 @@ def validate_children(value):
                 raise ValidationError(f'Invalid student ID: {child_id}')
 
 
+def validate_assigned_classes(value):
+    if not isinstance(value, list):
+        raise ValidationError('Assigned classes must be a list')
+
+    for permission in value:
+        if not isinstance(permission, str):
+            raise ValidationError('Each assigned classes must be a string')
+        if not permission.strip():
+            raise ValidationError('Empty assigned classes strings are not allowed')
+
+
 class Stakeholder(models.Model):
     STAKEHOLDER_TYPES = [
         ('teacher', 'Teacher'),
@@ -131,6 +142,7 @@ class Stakeholder(models.Model):
     position = models.CharField(max_length=100, null=True, blank=True)
     subjects = models.JSONField(default=list, blank=True, validators=[validate_subjects])
     class_assigned = models.CharField(max_length=50, null=True, blank=True)
+    assigned_classes = models.JSONField(default=list, blank=True, null=True, validators=[validate_assigned_classes])
     qualification = models.CharField(max_length=100, null=True, blank=True)
     salary = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     admission_number = models.CharField(max_length=100, null=True, blank=True)
