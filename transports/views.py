@@ -237,6 +237,10 @@ class AssignTransportView(APIView):
                     http_status=status.HTTP_400_BAD_REQUEST
                 )
 
+            # Initialize assignees if not already done
+            if not found_transport.assignees:
+                found_transport.assignees = []
+
             # Check if the seat is already assigned
             if any(assignee.get('seat') == seat for assignee in found_transport.assignees):
                 return ApiResponse.error(

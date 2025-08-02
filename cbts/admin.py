@@ -31,13 +31,13 @@ class CbtExamAdmin(admin.ModelAdmin):
 
 @admin.register(CbtResult)
 class CbtResultAdmin(admin.ModelAdmin):
-    list_display = ('exam', 'user', 'stakeholder', 'percentage', 'score', 'total_time_spent', 'completed_at', 'status', 'created_at')
+    list_display = ('exam', 'user', 'stakeholder', 'percentage', 'score', 'total_time_spent', 'completed_at', 'term', 'status', 'created_at')
     list_filter = ('status', 'completed_at', 'created_at')
     search_fields = ('exam__title', 'user__username', 'stakeholder__name', 'school__name')
     readonly_fields = ('created_at', 'updated_at')
     fieldsets = (
         ('Exam Information', {
-            'fields': ('exam', 'user', 'stakeholder', 'answers', 'percentage', 'score', 'total_time_spent', 'status')
+            'fields': ('exam', 'user', 'stakeholder', 'answers', 'percentage', 'score', 'total_time_spent', 'term', 'status')
         }),
         ('Relationships', {
             'fields': ('school', 'creator', 'updated_by')

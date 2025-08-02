@@ -78,6 +78,7 @@ class CbtResultBasicSerializer(serializers.ModelSerializer):
             'score',
             'total_time_spent',
             'completed_at',
+            'term',
             'status',
             'created_at',
             'updated_at'
@@ -108,6 +109,7 @@ class CbtResultRelationSerializer(serializers.ModelSerializer):
             'score',
             'total_time_spent',
             'completed_at',
+            'term',
             'status',
             'creator',
             'updated_by',

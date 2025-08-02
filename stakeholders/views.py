@@ -150,11 +150,11 @@ class StakeholderDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(stakeholder_id.upper())
             stakeholder = Stakeholder.objects.get(id=str(ulid_obj))
-            if request.user.role not in ['admin', 'moderator'] and request.user.id != stakeholder.user_id:
-                return ApiResponse.error(
-                    error='You do not have permission to update this resource',
-                    http_status=status.HTTP_403_FORBIDDEN
-                )
+            # if request.user.role not in ['admin', 'moderator'] and request.user.id != stakeholder.user_id:
+            #     return ApiResponse.error(
+            #         error='You do not have permission to update this resource',
+            #         http_status=status.HTTP_403_FORBIDDEN
+            #     )
             data = request.data.copy()
 
             serializer = StakeholderBasicSerializer(stakeholder, data=data, partial=True)

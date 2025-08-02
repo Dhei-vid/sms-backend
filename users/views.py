@@ -110,10 +110,10 @@ class UsersView(ListCreateAPIView):
             school_id = data['school_id'] if 'school_id' in data else None
 
             # Remove password from data before serializer validation
-            # default_password = "Benion@2024"
+            default_password = bulk_default_password
 
             # Generate random password
-            default_password = Utils.generate_random_password()
+            # default_password = Utils.generate_random_password()
 
             serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
@@ -336,7 +336,18 @@ class BulkUsersAddView(APIView):
                 if found_user:
                     serializer = UserBasicSerializer(found_user, data=user, partial=True)
                     if serializer.is_valid():
-                        saved_result = serializer.save(updated_by_id=request.user.id)
+                        found_school = School.objects.filter(id=school_id).first()
+                        if found_school:
+                            saved_result = serializer.save(updated_by_id=request.user.id, school_id=found_school.id)
+                            # Stakeholder.objects.create(
+                            #     user_id=saved_result.id,
+                            #     creator_id=request.user.id,
+                            #     school_id=found_school.id,
+                            #     type=user['role'],
+                            #     status='active',
+                            # )
+                        else:
+                            saved_result = serializer.save(updated_by_id=request.user.id)
                         # print(f'User updated: {saved_result}')
                         successful_results.append(serializer.data)
                     else:
@@ -344,13 +355,13 @@ class BulkUsersAddView(APIView):
                 else:
                     record = user
                     found_school = School.objects.filter(id=school_id).first()
-                    if found_school:
-                        record['school_id'] = school_id
                     serializer = UserBasicSerializer(data=record)
                     if serializer.is_valid():
                         saved_result = serializer.save(creator_id=request.user.id)
                         # Set and hash password properly
                         saved_result.set_password(bulk_default_password)
+                        if found_school:
+                            saved_result.school_id = found_school.id
                         saved_result.save()
                         # print(f'User saved: {saved_result}')
                         successful_results.append(serializer.data)

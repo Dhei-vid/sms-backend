@@ -48,6 +48,7 @@ class CbtResult(models.Model):
     score = models.IntegerField()
     total_time_spent = models.IntegerField()
     completed_at = models.DateTimeField(null=True, blank=True, default=timezone.now)
+    term = models.CharField(max_length=255, null=True, blank=True)
     status = models.CharField(max_length=255, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

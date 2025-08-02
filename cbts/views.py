@@ -224,7 +224,13 @@ class CbtResultsView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        queryset = CbtResult.objects.all()
+        if self.request.user.role in ['admin', 'moderator']:
+            queryset = CbtResult.objects.all()
+        else:
+            if self.request.user.school_id:
+                queryset = CbtResult.objects.filter(school_id=self.request.user.school_id)
+            else:
+                queryset = CbtResult.objects.none()
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):

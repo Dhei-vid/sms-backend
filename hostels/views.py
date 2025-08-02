@@ -233,6 +233,10 @@ class AssignHostelView(APIView):
                     http_status=status.HTTP_400_BAD_REQUEST
                 )
 
+            # Initialize assignees if not already done
+            if not found_hostel.assignees:
+                found_hostel.assignees = []
+
             # Check if the seat is already assigned
             if any(assignee.get('room') == room for assignee in found_hostel.assignees):
                 return ApiResponse.error(
