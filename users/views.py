@@ -110,10 +110,10 @@ class UsersView(ListCreateAPIView):
             school_id = data['school_id'] if 'school_id' in data else None
 
             # Remove password from data before serializer validation
-            default_password = bulk_default_password
+            # default_password = bulk_default_password
 
             # Generate random password
-            # default_password = Utils.generate_random_password()
+            default_password = Utils.generate_random_password()
 
             serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
@@ -339,13 +339,21 @@ class BulkUsersAddView(APIView):
                         found_school = School.objects.filter(id=school_id).first()
                         if found_school:
                             saved_result = serializer.save(updated_by_id=request.user.id, school_id=found_school.id)
-                            # Stakeholder.objects.create(
-                            #     user_id=saved_result.id,
-                            #     creator_id=request.user.id,
-                            #     school_id=found_school.id,
-                            #     type=user['role'],
-                            #     status='active',
-                            # )
+                            if not Stakeholder.objects.filter(user_id=saved_result.id).exists():
+                                Stakeholder.objects.create(
+                                    user_id=saved_result.id,
+                                    creator_id=request.user.id,
+                                    school_id=found_school.id,
+                                    type=user['role'],
+                                    status='active',
+                                )
+                            if not Wallet.objects.filter(user_id=saved_result.id, school_id=found_school.id).exists():
+                                Wallet.objects.create(
+                                    creator_id=request.user.id,
+                                    user_id=saved_result.id,
+                                    school_id=found_school.id,
+                                    currency='NGN',
+                                )
                         else:
                             saved_result = serializer.save(updated_by_id=request.user.id)
                         # print(f'User updated: {saved_result}')
