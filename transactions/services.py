@@ -2,6 +2,8 @@ import requests
 from django.conf import settings
 import datetime
 
+app_env = settings.APP_ENVIRONMENT
+
 
 class PaymentService:
     app_url = settings.APP_URL
@@ -73,3 +75,62 @@ class PaymentService:
             return response.json()
         else:
             raise Exception(f"Flutter error: {response.json().get('message')}")
+
+    def initiate_paystack_transfer(self, amount, recipient_code, reason="Payment"):
+        url = f"{self.paystack_base_url}/transfer"
+        headers = self.paystack_headers
+        payload = {
+            "source": "balance",  # Deduct from Paystack balance
+            "amount": amount * 100,  # Paystack uses kobo (multiply by 100)
+            "recipient": recipient_code,
+            "reason": reason
+        }
+        print('Paystack Transfer Payload:', payload)
+
+        try:
+            response = requests.post(url, headers=headers, json=payload)
+            response_data = response.json()
+            if app_env == 'development':
+                print(f"Transfer initiated: {response_data}")
+            response.raise_for_status()  # Raise HTTP errors
+            return response_data
+        except requests.exceptions.RequestException as e:
+            if app_env == 'development':
+                print(f"Error initiating transfer: {str(e)}")
+            return {"status": False, "error": str(e)}
+
+    def create_paystack_transfer_recipient(self, name, account_number, bank_code, currency="NGN"):
+        url = f"{self.paystack_base_url}/transferrecipient"
+        headers = self.paystack_headers
+        payload = {
+            "type": "nuban",  # Nigerian bank account
+            "name": name,
+            "account_number": account_number,
+            "bank_code": bank_code,  # Get bank codes from Paystack API
+            "currency": currency,
+        }
+
+        try:
+            response = requests.post(url, headers=headers, json=payload)
+            response_data = response.json()
+            if app_env == 'development':
+                print(f"Transfer recipient created: {response_data}")
+            response.raise_for_status()
+            return response_data
+        except requests.exceptions.RequestException as e:
+            return {"status": False, "error": str(e)}
+
+    def finalize_transfer(self, transfer_code, otp):
+        url = "https://api.paystack.co/transfer/finalize_transfer"
+        headers = self.paystack_headers
+        payload = {
+            "transfer_code": transfer_code,
+            "otp": otp,
+        }
+
+        try:
+            response = requests.post(url, headers=headers, json=payload)
+            response.raise_for_status()
+            return response.json()
+        except requests.exceptions.RequestException as e:
+            return {"status": False, "error": str(e)}

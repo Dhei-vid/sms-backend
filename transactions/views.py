@@ -365,3 +365,63 @@ class PaymentCallbackView(APIView):
                 error=f"Error verifying transaction: {str(error)}",
                 http_status=500
             )
+
+
+class TransferMoneyView(APIView):
+    def post(self, request):
+        data = request.data
+        name = data.get("name")
+        account_number = data.get("account_number")
+        bank_code = data.get("bank_code")
+        amount = data.get("amount")
+        reason = data.get("reason", "Salary payment")
+
+        payment_service = PaymentService()
+
+        recipient_data = payment_service.create_paystack_transfer_recipient(
+            name=name,
+            account_number=account_number,
+            bank_code=bank_code,  # GTBank code (check Paystack docs)
+        )
+
+        if not recipient_data.get("status"):
+            return ApiResponse.error(
+                error="Failed to create transfer recipient",
+                http_status=400,
+                http_data=recipient_data
+            )
+
+        recipient_code = recipient_data["data"]["recipient_code"]
+
+        # Now initiate transfer
+        transfer_data = payment_service.initiate_paystack_transfer(
+            amount=amount,
+            recipient_code=recipient_code,
+            reason=reason,
+        )
+
+        if not transfer_data.get("status"):
+            return ApiResponse.error(
+                error="Failed to initiate transfer",
+                http_status=400,
+                http_data=transfer_data
+            )
+
+        # If OTP is required, finalize transfer
+        if transfer_data["data"]["requires_otp"]:
+            otp = request.data.get("otp")  # Get OTP from user input
+            finalize_data = PaymentService.finalize_transfer(
+                transfer_code=transfer_data["data"]["transfer_code"],
+                otp=otp,
+            )
+
+            if not finalize_data.get("status"):
+                return ApiResponse.error(
+                    error="Failed to finalize transfer",
+                    http_status=400
+                )
+
+        return ApiResponse.success(
+            message="Transfer initiated successfully",
+            data=transfer_data["data"],
+        )
