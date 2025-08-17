@@ -85,7 +85,7 @@ class SchoolSeeder(Seeder):
                 'subjects': ['Mathematics', 'Physics'],
                 'qualification': 'Masters in Education',
                 'salary': 50000,
-                'class_assigned': 'SSS 3',
+                'assigned_classes': ['SSS 3'],
                 'date_joined': make_aware(datetime.strptime('2022-02-18', '%Y-%m-%d')),
             },
             {
