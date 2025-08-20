@@ -1,10 +1,11 @@
 from django.urls import path, include
-from .views import LoginView, LogoutView, ChangePasswordView, ForgotPasswordView
+from .views import LoginView, LogoutView, ChangePasswordView, ForgotPasswordView, GoogleView
 from chats.views import EmbeddingView
 from contact_us.views import RequestDemoView
 
 urlpatterns = [
     path('auth/login', LoginView.as_view(), name='login'),
+    path('auth/google', GoogleView.as_view(), name='google'),
     path('users', include('users.urls')),
     path('chats', include('chats.urls')),
     path('products', include('products.urls')),

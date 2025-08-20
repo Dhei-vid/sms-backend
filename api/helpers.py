@@ -117,6 +117,21 @@ class Utils:
         return ''.join(random.choice(characters) for _ in range(length))
 
     @staticmethod
+    def generate_random_characters(length=8, letters=False, digits=True, punctuation=False):
+        characters = ''
+        if letters:
+            characters += string.ascii_letters
+        if digits:
+            characters += string.digits
+        if punctuation:
+            characters += string.punctuation
+
+        if not characters:
+            raise ValueError("At least one character type must be selected")
+
+        return ''.join(random.choice(characters) for _ in range(length))
+
+    @staticmethod
     def send_password_email(user, password, is_reset=False):
         # subject = 'Password Reset' if is_reset else 'Welcome to Our Platform'
         # message = f"""
