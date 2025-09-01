@@ -5,7 +5,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import NotificationBasicSerializer, NotificationRelationSerializer
 from ulid import ULID
 from .models import Notification
-from api.helpers import ApiResponse
+from api.helpers import ApiResponse, Authorization
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
@@ -46,6 +46,13 @@ class NotificationsView(ListCreateAPIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
             serializer = NotificationBasicSerializer(data=data)
             school_id = data['school_id'] if 'school_id' in data else None
@@ -112,6 +119,13 @@ class NotificationDetailView(APIView):
 
     def put(self, request, notification_id):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             ulid_obj = ULID.from_str(notification_id.upper())
             notification = Notification.objects.get(id=str(ulid_obj))
             data = request.data.copy()

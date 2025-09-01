@@ -206,3 +206,29 @@ class AsyncJWTAuthentication(JWTAuthentication):
             return user
         except (get_user_model().DoesNotExist, KeyError):
             return None
+
+
+class Authorization:
+    @staticmethod
+    def subscription_verification(user, school):
+        # Implement your subscription verification logic here
+        # For example, check if the user's subscription is active
+        is_valid = False
+        if school and school.subscription:
+            start_date = school.subscription.get('start_date')
+            end_date = school.subscription.get('end_date')
+            if start_date and end_date:
+                # Determine the format of the date string and parse accordingly
+                if 'T' in start_date:
+                    start_date = datetime.strptime(start_date, '%Y-%m-%dT%H:%M:%S.%f').date()
+                else:
+                    start_date = datetime.strptime(start_date, '%Y-%m-%d').date()
+
+                if 'T' in end_date:
+                    end_date = datetime.strptime(end_date, '%Y-%m-%dT%H:%M:%S.%f').date()
+                else:
+                    end_date = datetime.strptime(end_date, '%Y-%m-%d').date()
+
+                today = datetime.now().date()
+                is_valid = user.role == 'admin' or user.role == 'moderator' or (start_date <= today <= end_date)
+        return is_valid

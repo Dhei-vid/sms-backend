@@ -9,7 +9,7 @@ from ulid import ULID
 from .models import CustomUser
 from api.helpers import ApiResponse
 from django.core.exceptions import ObjectDoesNotExist
-from api.helpers import Utils
+from api.helpers import Utils, Authorization
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
@@ -105,6 +105,13 @@ class UsersView(ListCreateAPIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()  # Make a mutable copy of the data
             data['creator_id'] = request.user.id  # Set creator_id from logged-in user
             school_id = data['school_id'] if 'school_id' in data else None
@@ -250,7 +257,15 @@ class UserDetailView(APIView):
                 error='You do not have permission to update this resource',
                 http_status=status.HTTP_403_FORBIDDEN
             )
+
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
             data = request.data.copy()  # Make a mutable copy of the data

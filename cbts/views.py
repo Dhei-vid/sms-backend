@@ -5,7 +5,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import CbtExamBasicSerializer, CbtExamRelationSerializer, CbtResultBasicSerializer, CbtResultRelationSerializer
 from ulid import ULID
 from .models import CbtResult, CbtExam
-from api.helpers import ApiResponse
+from api.helpers import ApiResponse, Authorization
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
@@ -100,6 +100,13 @@ class CbtExamsView(ListCreateAPIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
             serializer = CbtExamBasicSerializer(data=data)
             if serializer.is_valid():
@@ -163,6 +170,13 @@ class CbtExamDetailView(APIView):
 
     def put(self, request, cbt_exam_id):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             ulid_obj = ULID.from_str(cbt_exam_id.upper())
             cbt_exam = CbtExam.objects.get(id=str(ulid_obj))
             data = request.data.copy()
@@ -255,6 +269,13 @@ class CbtResultsView(ListCreateAPIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
             serializer = CbtResultBasicSerializer(data=data)
             found_exam = CbtExam.objects.filter(id=data.get('exam_id')).first()
@@ -337,6 +358,13 @@ class CbtResultDetailView(APIView):
 
     def put(self, request, cbt_result_id):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             ulid_obj = ULID.from_str(cbt_result_id.upper())
             cbt_result = CbtResult.objects.get(id=str(ulid_obj))
             data = request.data.copy()

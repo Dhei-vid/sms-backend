@@ -5,7 +5,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import StakeholderBasicSerializer, StakeholderRelationSerializer
 from ulid import ULID
 from .models import Stakeholder
-from api.helpers import ApiResponse
+from api.helpers import ApiResponse, Authorization
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
@@ -92,6 +92,13 @@ class StakeholdersView(ListCreateAPIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
             serializer = StakeholderBasicSerializer(data=data)
             if serializer.is_valid():
@@ -148,6 +155,13 @@ class StakeholderDetailView(APIView):
 
     def put(self, request, stakeholder_id):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             ulid_obj = ULID.from_str(stakeholder_id.upper())
             stakeholder = Stakeholder.objects.get(id=str(ulid_obj))
             # if request.user.role not in ['admin', 'moderator'] and request.user.id != stakeholder.user_id:

@@ -2,12 +2,13 @@ from rest_framework.views import APIView
 from rest_framework import status
 from .models import ExamResult
 from .serializers import ExamResultSerializer
-from api.helpers import ApiResponse
+from api.helpers import ApiResponse, Authorization
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from api.pagination import CustomPagination
 from api.filters import QueryFilter
 from rest_framework.generics import ListCreateAPIView
+from schools.models import School
 
 
 class ExamResultView(ListCreateAPIView):
@@ -48,6 +49,13 @@ class ExamResultView(ListCreateAPIView):
         )
 
     def post(self, request):
+        school = School.objects.filter(id=request.user.school_id).first()
+        is_valid_subscription = Authorization().subscription_verification(request.user, school)
+        if not is_valid_subscription:
+            return ApiResponse.error(
+                error='Your subscription plan has expired. Please contact the administrator.',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         serializer = ExamResultSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             if request.data.get('school_id'):
@@ -74,6 +82,13 @@ class ExamResultDetailView(APIView):
         )
 
     def put(self, request, exam_result_id):
+        school = School.objects.filter(id=request.user.school_id).first()
+        is_valid_subscription = Authorization().subscription_verification(request.user, school)
+        if not is_valid_subscription:
+            return ApiResponse.error(
+                error='Your subscription plan has expired. Please contact the administrator.',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
         exam_result = ExamResult.objects.filter(id=exam_result_id).first()
         if not exam_result:
             return ApiResponse.error(error='Exam result not found', http_status=status.HTTP_404_NOT_FOUND)
@@ -110,11 +125,17 @@ class RecordExamResultView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        school = School.objects.filter(id=request.user.school_id).first()
+        is_valid_subscription = Authorization().subscription_verification(request.user, school)
+        if not is_valid_subscription:
+            return ApiResponse.error(
+                error='Your subscription plan has expired. Please contact the administrator.',
+                http_status=status.HTTP_403_FORBIDDEN
+            )
+
         data = request.data.copy()
         exam_results = data.get('results')
         successful_results = []
-
-        print(f'Exam Results: {exam_results}')
 
         if not exam_results:
             return ApiResponse.error(

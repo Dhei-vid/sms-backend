@@ -5,7 +5,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import TransportBasicSerializer, TransportRelationSerializer
 from ulid import ULID
 from .models import Transport
-from api.helpers import ApiResponse
+from api.helpers import ApiResponse, Authorization
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
@@ -88,6 +88,13 @@ class TransportsView(ListCreateAPIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
             serializer = TransportBasicSerializer(data=data)
             if serializer.is_valid():
@@ -143,6 +150,13 @@ class TransportDetailView(APIView):
 
     def put(self, request, transport_id):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             ulid_obj = ULID.from_str(transport_id.upper())
             transport = Transport.objects.get(id=str(ulid_obj))
             data = request.data.copy()
@@ -202,6 +216,13 @@ class AssignTransportView(APIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data
             stakeholder_id = data.get("stakeholder_id")
             transport_id = data.get("transport_id")

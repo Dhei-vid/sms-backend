@@ -5,7 +5,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import WalletBasicSerializer, WalletRelationSerializer
 from ulid import ULID
 from .models import Wallet
-from api.helpers import ApiResponse
+from api.helpers import ApiResponse, Authorization
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
@@ -67,6 +67,13 @@ class WalletsView(ListCreateAPIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
             serializer = WalletBasicSerializer(data=data)
             school_id = data['school_id'] if 'school_id' in data else None
@@ -144,6 +151,13 @@ class WalletDetailView(APIView):
 
     def put(self, request, wallet_id):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             ulid_obj = ULID.from_str(wallet_id.upper())
             wallet = Wallet.objects.get(id=str(ulid_obj))
             data = request.data.copy()
@@ -320,6 +334,13 @@ class TransferFundsView(APIView):
 
     def post(self, request):
         try:
+            school = School.objects.filter(id=request.user.school_id).first()
+            is_valid_subscription = Authorization().subscription_verification(request.user, school)
+            if not is_valid_subscription:
+                return ApiResponse.error(
+                    error='Your subscription plan has expired. Please contact the administrator.',
+                    http_status=status.HTTP_403_FORBIDDEN
+                )
             data = request.data.copy()
             sender_id = data.get('sender_id', request.user.id)
             receiver_id = data.get('receiver_id')
