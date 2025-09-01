@@ -86,6 +86,15 @@ def validate_term(value):
     #         raise ValidationError(f'Missing required key in current term: {key}')
 
 
+def validate_score(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Score must be a dictionary')
+    required_keys = ['ca', 'exam', 'total']
+    # for key in required_keys:
+    #     if key not in value:
+    #         raise ValidationError(f'Missing required key in current term: {key}')
+
+
 def validate_bank(value):
     if not isinstance(value, dict):
         raise ValidationError('Current Bank must be a dictionary')
@@ -177,6 +186,7 @@ class School(models.Model):
     logo = models.JSONField(default=dict, null=True, blank=True, validators=[validate_logo])
     term = models.JSONField(default=dict, null=True, blank=True, validators=[validate_term])
     bank = models.JSONField(default=dict, null=True, blank=True, validators=[validate_bank])
+    score = models.JSONField(default=dict, null=True, blank=True, validators=[validate_score])
 
     # Social Media
     facebook_url = models.URLField(null=True, blank=True)
