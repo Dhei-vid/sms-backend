@@ -3,15 +3,18 @@
 echo "Running Benion ML Django Startup Script..."
 
 # Pre-load heavy ML models before workers start
-echo "⚙️ Pre-loading ML models..."
-python -c "
+if [ "$ENABLE_ML_MODELS" = "true" ]; then
+  echo "⚙️ Pre-loading ML models..."
+  python -c "
 try:
     from sentence_transformers import SentenceTransformer
     print('✅ Successfully loaded sentence-transformers')
 except Exception as e:
     print(f'❌ Error loading sentence-transformers: {e}')
-    raise
 "
+else
+  echo "Skipping ML model preload (ENABLE_ML_MODELS not set to 'true')"
+fi
 
 # Run seeder if needed
 echo "🌱 Running database seeder..."
