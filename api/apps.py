@@ -21,6 +21,8 @@ class ApiConfig(AppConfig):
     run_script = current_time > silent_end
 
     def ready(self):
+        loop_time = settings.LOOP_TIME
+
         if settings.APP_ENVIRONMENT == 'production' and settings.KEEP_SERVER_AWAKE and self.run_script:
             def keep_server_awake():
                 def send_request():
@@ -31,7 +33,7 @@ class ApiConfig(AppConfig):
                     except Exception as e:
                         print(f"Error pinging server: {e}")
                     finally:
-                        threading.Timer(45, send_request).start()
+                        threading.Timer(loop_time, send_request).start()
 
                 send_request()
 

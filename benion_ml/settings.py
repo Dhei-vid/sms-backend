@@ -276,3 +276,5 @@ ALLOW_EMBEDDING = os.getenv('ALLOW_EMBEDDING', 'false').lower() == 'true'
 KEEP_SERVER_AWAKE = os.getenv('KEEP_SERVER_AWAKE', 'false').lower() == 'true'
 
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID')
+
+LOOP_TIME = int(os.getenv('LOOP_TIME', '45'))  # Default to 45 seconds if not set
