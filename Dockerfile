@@ -18,8 +18,16 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Pre-load heavy models
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+# Pre-load heavy models only if enabled
+ARG ENABLE_ML_MODELS=false
+ENV ENABLE_ML_MODELS=${ENABLE_ML_MODELS}
+
+RUN if [ "$ENABLE_ML_MODELS" = "true" ]; then \
+        echo "⚙️ Pre-loading SentenceTransformer model..."; \
+        python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"; \
+    else \
+        echo "Skipping ML model preload (ENABLE_ML_MODELS not set to 'true')"; \
+    fi
 
 # 1. First make it executable (build phase)
 RUN chmod +x docker-entrypoint.sh
