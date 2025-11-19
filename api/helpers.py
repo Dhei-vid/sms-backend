@@ -174,6 +174,46 @@ class Utils:
             html_message=html_message
         )
 
+    @staticmethod
+    def verify_ids(request, data, state='update', school_required=False):
+        from schools.models import School
+        from stakeholders.models import Stakeholder
+        from users.models import CustomUser
+
+        school_id = data.get('school_id', request.user.school_id)
+        driver_id = data.get('driver_id')
+        user_id = data.get('user_id', request.user.id)
+
+        if school_required and state == 'create' and not school_id:
+            return False, 'School is required for creating'
+
+        save_params = {}
+
+        if school_id:
+            found_school = School.objects.filter(id=school_id).first()
+            if not found_school:
+                return False, 'School does not exist'
+            save_params['school_id'] = school_id
+
+        if user_id:
+            found_user = CustomUser.objects.filter(id=user_id).first()
+            if not found_user:
+                return False, 'User does not exist'
+            save_params['user_id'] = user_id
+
+        if driver_id:
+            found_driver = Stakeholder.objects.filter(id=driver_id, type='staff').first()
+            if not found_driver:
+                return False, 'Driver Staff does not exist'
+            save_params['driver_id'] = driver_id
+
+        if state == 'create':
+            save_params['creator_id'] = request.user.id
+        else:
+            save_params['updated_by_id'] = request.user.id
+
+        return True, save_params
+
 
 class AsyncJWTAuthentication(JWTAuthentication):
     def authenticate(self, request):

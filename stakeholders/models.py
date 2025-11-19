@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
+import datetime
 
 
 # Create your models here.
@@ -132,7 +133,8 @@ class Stakeholder(models.Model):
     user = models.OneToOneField('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='user_stakeholders')
     creator = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='created_stakeholders')
     updated_by = models.ForeignKey('users.CustomUser', on_delete=models.SET_NULL, null=True, related_name='updated_stakeholders')
-    guardian = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependent_students')
+    primary_contact = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='primary_contact_students')
+    emergency_contact = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='emergency_contact_students')
     school = models.ForeignKey('schools.School', on_delete=models.CASCADE, null=True, related_name='school_stakeholders')
     type = models.CharField(max_length=10, choices=STAKEHOLDER_TYPES)
     phone = models.CharField(max_length=15, null=True, blank=True)
@@ -165,12 +167,26 @@ class Stakeholder(models.Model):
     children = models.JSONField(default=list, blank=True, validators=[validate_children])
     relationship_to_student = models.CharField(max_length=50, null=True, blank=True)
     occupation = models.CharField(max_length=100, null=True, blank=True)
-    address = models.TextField(null=True, blank=True)
+    residential_address = models.TextField(null=True, blank=True)
+
+    # New Fields
+    current_previous_school = models.CharField(max_length=100, null=True, blank=True)
+    last_grade_completed = models.CharField(max_length=100, null=True, blank=True)
+    common_exam_score = models.CharField(max_length=50, null=True, blank=True)
+    performance_highlights = models.CharField(max_length=100, null=True, blank=True)
+    transfer_reason = models.CharField(max_length=255, null=True, blank=True)
 
     # Timestamp fields
     date_joined = models.DateTimeField(null=True, blank=True, default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.deleted_at = datetime.datetime.now()
+        self.save(update_fields=["is_deleted", "deleted_at"])
 
     class Meta:
         ordering = ['-created_at']

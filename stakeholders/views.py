@@ -94,7 +94,7 @@ class StakeholdersView(ListCreateAPIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -157,7 +157,7 @@ class StakeholderDetailView(APIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN

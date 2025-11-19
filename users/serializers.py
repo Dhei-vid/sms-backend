@@ -18,14 +18,14 @@ class UserBasicSerializer(serializers.ModelSerializer):
             'first_name',
             'last_name',
             'email',
-            'birthday',
+            'date_of_birth',
             'gender',
             'status',
             'is_active',
             'is_staff',
             'is_superuser',
             'role',
-            'phone',
+            'phone_number',
             'address',
             'profile_image_url',
             'profile_image_public_id',
@@ -39,6 +39,8 @@ class UserBasicSerializer(serializers.ModelSerializer):
             'data_sharing_consent',
             'groups',
             'user_permissions',
+            'ip_address',
+            'last_login_ip',
             'permissions',
             'date_joined',
             'updated_at'
@@ -70,14 +72,14 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'first_name',
             'last_name',
             'email',
-            'birthday',
+            'date_of_birth',
             'gender',
             'status',
             'is_active',
             'is_staff',
             'is_superuser',
             'role',
-            'phone',
+            'phone_number',
             'address',
             'profile_image_url',
             'profile_image_public_id',
@@ -91,12 +93,16 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'data_sharing_consent',
             'groups',
             'user_permissions',
+            'ip_address',
+            'last_login_ip',
             'permissions',
+            'is_deleted',
             'creator',  # Nested creator object
             'updated_by',  # Nested creator object
             'school',  # Nested school object
             'date_joined',
-            'updated_at'
+            'updated_at',
+            'deleted_at'
         ]
         read_only_fields = ['id', 'date_joined', 'updated_at']
 

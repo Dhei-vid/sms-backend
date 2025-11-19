@@ -107,7 +107,7 @@ class UsersView(ListCreateAPIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -199,33 +199,6 @@ class UserDetailView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
 
-    # def get(self, request, user_id):
-    #     user = get_object_or_404(CustomUser, id=user_id)
-    #     serializer = CustomUserSerializer(user)
-    #     return Response({
-    #         'status': True,
-    #         'message': 'User Retrieved Successfully',
-    #         'data': serializer.data
-    #     }, status=status.HTTP_200_OK)
-
-    # def get(self, request, user_id):
-    #     try:
-    #         # Validate ULID string format
-    #         print(user_id)
-    #         ulid_obj = ULID.from_str(user_id)
-    #         user = get_object_or_404(CustomUser, id=str(ulid_obj))
-    #         serializer = CustomUserSerializer(user)
-    #         return Response({
-    #             'status': True,
-    #             'message': 'User Retrieved Successfully',
-    #             'data': serializer.data
-    #         }, status=status.HTTP_200_OK)
-    #     except ValueError:
-    #         return Response({
-    #             'status': False,
-    #             'message': 'Invalid ULID format'
-    #         }, status=status.HTTP_400_BAD_REQUEST)
-
     def get(self, request, user_id):
         try:
             ulid_obj = ULID.from_str(user_id.upper())
@@ -234,6 +207,11 @@ class UserDetailView(APIView):
                 return ApiResponse.error(
                     error='User Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
+                )
+            if user.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='User already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
                 )
             serializer = CustomUserSerializer(user)
             return ApiResponse.success(
@@ -261,13 +239,18 @@ class UserDetailView(APIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
                 )
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
+            if user.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='User already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
             data = request.data.copy()  # Make a mutable copy of the data
             school_id = data['school_id'] if 'school_id' in data else None
             serializer = UserBasicSerializer(user, data=data, partial=True)
@@ -310,7 +293,12 @@ class UserDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
-            user.delete()
+            if user.is_deleted and user:
+                return ApiResponse.error(
+                    error='User already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+            user.soft_delete()
             return ApiResponse.success(
                 message='User Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

@@ -22,6 +22,8 @@ urlpatterns = [
     path('hostels', include('hostels.urls')),
     path('cbts', include('cbts.urls')),
     path('contact-us', include('contact_us.urls')),
+    path('notes', include('notes.urls')),
+    path('attachments', include('attachments.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
     path('request-demo', RequestDemoView.as_view(), name='request-demo'),

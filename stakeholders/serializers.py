@@ -1,11 +1,15 @@
 from rest_framework import serializers
 from .models import Stakeholder
-from schools.serializers import SchoolBasicSerializer
-from users.serializers import UserBasicSerializer
+from schools.serializers import SchoolRelationSerializer
+from users.serializers import CustomUserSerializer
+from attachments.serializers import AttachmentRelationSerializer
 from rest_framework.fields import SerializerMethodField
 from django.core.exceptions import ObjectDoesNotExist
 from hostels.models import Hostel
 from transports.models import Transport
+from attachments.models import Attachment
+from notes.models import Note
+from notes.serializers import NoteRelationSerializer
 
 
 class StakeholderBasicSerializer(serializers.ModelSerializer):
@@ -17,7 +21,8 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'creator_id',
             'updated_by_id',
             'school_id',
-            'guardian_id',
+            'primary_contact_id',
+            'emergency_contact_id',
             'type',
             'phone',
             'status',
@@ -41,7 +46,7 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'children',
             'relationship_to_student',
             'occupation',
-            'address',
+            'residential_address',
             'date_joined',
             'created_at',
             'updated_at'
@@ -50,14 +55,17 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
 
 
 class StakeholderRelationSerializer(serializers.ModelSerializer):
-    creator = UserBasicSerializer(read_only=True)
-    updated_by = UserBasicSerializer(read_only=True)
-    user = UserBasicSerializer(read_only=True)
-    school = SchoolBasicSerializer(read_only=True)
-    guardian = StakeholderBasicSerializer(read_only=True)
+    creator = CustomUserSerializer(read_only=True)
+    updated_by = CustomUserSerializer(read_only=True)
+    user = CustomUserSerializer(read_only=True)
+    school = SchoolRelationSerializer(read_only=True)
+    primary_contact = StakeholderBasicSerializer(read_only=True)
+    emergency_contact = StakeholderBasicSerializer(read_only=True)
     children_details = serializers.SerializerMethodField()
     hostel_details = SerializerMethodField()
     transport_details = SerializerMethodField()
+    attachments = serializers.SerializerMethodField()
+    notes = serializers.SerializerMethodField()
 
     def get_children_details(self, obj):
         if not obj.children:
@@ -77,7 +85,8 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'creator_id',
             'updated_by_id',
             'school_id',
-            'guardian_id',
+            'primary_contact_id',
+            'emergency_contact_id',
             'type',
             'phone',
             'status',
@@ -101,20 +110,25 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'performance',
             'bank',
             'children',
-            'children_details',  # Nested children details
+            'children_details',
             'relationship_to_student',
             'occupation',
-            'address',
+            'residential_address',
             'date_joined',
-            'user',  # Nested creator object
-            'creator',  # Nested creator object
-            'updated_by',  # Nested creator object
-            'school',  # Nested school object
-            'guardian',  # Nested guardian object
+            'is_deleted',
+            'user',
+            'creator',
+            'updated_by',
+            'school',
+            'primary_contact',
+            'emergency_contact',
+            'attachments',
+            'notes',
             'created_at',
-            'updated_at'
+            'updated_at',
+            'deleted_at',
         ]
-        read_only_fields = ['id', 'creator', 'updated_by', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'creator_id', 'updated_by_id', 'created_at', 'updated_at',  'is_deleted', 'deleted_at']
 
     def get_hostel_details(self, obj):
         from hostels.serializers import HostelBasicSerializer  # Local import
@@ -149,3 +163,11 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             }
         except ObjectDoesNotExist:
             return None
+
+    def get_attachments(self, obj):
+        attachments = Attachment.objects.filter(user_id=obj.user_id)
+        return AttachmentRelationSerializer(attachments, many=True).data
+
+    def get_notes(self, obj):
+        notes = Note.objects.filter(user_id=obj.user_id)
+        return NoteRelationSerializer(notes, many=True).data

@@ -34,8 +34,16 @@ class Schedule(models.Model):
     end_time = models.TimeField(null=True, blank=True)
     location = models.CharField(max_length=255, null=True, blank=True)
     status = models.CharField(max_length=10, null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.deleted_at = datetime.datetime.now()
+        self.save(update_fields=["is_deleted", "deleted_at"])
 
     def __str__(self):
         return self.title or "Schedule"

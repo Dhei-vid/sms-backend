@@ -49,10 +49,12 @@ class ScheduleRelationSerializer(serializers.ModelSerializer):
             'end_time',
             'location',
             'status',
+            'is_deleted',
             'creator',
             'updated_by',
             'school',
             'created_at',
             'updated_at',
+            'deleted_at',
         ]
-        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'school', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'creator_id', 'updated_by_id', 'created_at', 'updated_at',  'is_deleted', 'deleted_at']
