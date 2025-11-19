@@ -35,7 +35,7 @@ RUN chmod +x docker-entrypoint.sh
 # 2. Then set it as entrypoint (runtime)
 ENTRYPOINT ["./docker-entrypoint.sh"]
 
-CMD ["gunicorn", "benion_ml.wsgi:application", \
+CMD ["gunicorn", "ph_sms_api.wsgi:application", \
     "--bind", "0.0.0.0:8000", \
     "--timeout", "300", \
     "--workers", "1", \

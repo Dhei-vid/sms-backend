@@ -1,6 +1,6 @@
 #!/bin/sh
 
-echo "Running Benion ML Django Startup Script..."
+echo "Running PH SMS Django Startup Script..."
 
 # Pre-load heavy ML models before workers start
 if [ "$ENABLE_ML_MODELS" = "true" ]; then
@@ -43,7 +43,7 @@ fi
 
 # Start the server with health check
 echo "🖥️ Starting the server with health checks..."
-exec gunicorn benion_ml.wsgi:application \
+exec gunicorn ph_sms_api.wsgi:application \
     --bind 0.0.0.0:8000 \
     --workers 1 \
     --threads 2 \

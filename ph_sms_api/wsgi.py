@@ -1,5 +1,5 @@
 """
-WSGI config for benion_ml project.
+WSGI config for ph_sms_api project.
 
 It exposes the WSGI callable as a module-level variable named ``application``.
 
@@ -11,6 +11,6 @@ import os
 
 from django.core.wsgi import get_wsgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'benion_ml.settings')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'ph_sms_api.settings')
 
 application = get_wsgi_application()
