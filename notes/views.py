@@ -32,7 +32,7 @@ class NotesView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -63,7 +63,8 @@ class NotesView(ListCreateAPIView):
             data = request.data.copy()
             serializer = NoteBasicSerializer(data=data)
             if serializer.is_valid():
-                is_valid, result = Utils.verify_ids(request, data, state='create')
+                data['school_id'] = data.get('school_id', request.user.school_id)
+                is_valid, result = Utils.verify_ids(request, data, state='create', school_required=True)
                 if not is_valid:
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**result)
@@ -157,7 +158,7 @@ class NoteDetailView(APIView):
             )
 
     def delete(self, request, note_id):
-        if request.user.role != 'admin':
+        if request.user.role not in ['admin', 'moderator']:
             return ApiResponse.error(
                 error='You do not have permission to delete this resource',
                 http_status=status.HTTP_403_FORBIDDEN
@@ -165,12 +166,15 @@ class NoteDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(note_id.upper())
             note = Note.objects.get(id=str(ulid_obj))
-            if note.is_deleted:
-                return ApiResponse.error(
-                    error='Note already deleted',
-                    http_status=status.HTTP_400_BAD_REQUEST
-                )
-            note.soft_delete()
+            if request.user.role == 'admin':
+                note.delete()
+            else:
+                if note.is_deleted:
+                    return ApiResponse.error(
+                        error='Note already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                note.soft_delete()
             return ApiResponse.success(
                 message='Note Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

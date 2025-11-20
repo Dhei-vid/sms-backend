@@ -3,6 +3,24 @@ from schools.models import School
 from api.helpers import ULIDField
 from users.models import CustomUser
 import datetime
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+
+def validate_users(value):
+    if not isinstance(value, list):
+        raise ValidationError('Users must be a list')
+
+    with transaction.atomic():
+        for user_id in value:
+            if not isinstance(user_id, str):
+                raise ValidationError('Each user id must be a string')
+
+            try:
+                user = CustomUser.objects.select_for_update().get(id=user_id)
+            except ObjectDoesNotExist:
+                raise ValidationError(f'Invalid user id: {user_id}')
 
 
 class Note(models.Model):
@@ -31,8 +49,9 @@ class Note(models.Model):
     )
 
     title = models.CharField(max_length=255)
-    description = models.TextField(max_length=1000)
+    description = models.TextField(max_length=65535)
     type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='notice')
+    users_favorite = models.JSONField(default=list, blank=True, null=True, validators=[validate_users])
     status = models.CharField(max_length=10, null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
 

@@ -5,7 +5,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import ScheduleBasicSerializer, ScheduleRelationSerializer
 from ulid import ULID
 from .models import Schedule
-from api.helpers import ApiResponse, Authorization
+from api.helpers import ApiResponse, Authorization, Utils
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
@@ -22,7 +22,6 @@ class SchedulesView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        # queryset = Schedule.objects.all()
         if self.request.user.role in ['admin', 'moderator']:
             queryset = Schedule.objects.all()
         else:
@@ -33,7 +32,7 @@ class SchedulesView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -63,37 +62,36 @@ class SchedulesView(ListCreateAPIView):
                 )
             data = request.data.copy()
             serializer = ScheduleBasicSerializer(data=data)
-            school_id = data['school_id'] if 'school_id' in data else None
             if serializer.is_valid():
-                if serializer.is_valid():
-                    if school_id:
-                        found_school = School.objects.filter(id=school_id).first()
-                        if not found_school:
-                            return ApiResponse.error(
-                                error='School does not exist',
-                                http_status=status.HTTP_400_BAD_REQUEST
-                            )
-                        serializer.save(
-                            creator_id=request.user.id,  # Set creator directly here
-                            school_id=school_id
-                        )
-                    else:
-                        serializer.save(
-                            creator_id=request.user.id,  # Set creator directly here
-                        )
-                    Notification.objects.create(
-                        creator_id=request.user.id,
-                        title=data['title'],
-                        content=data['description'],
-                        type='info',
-                    )
-                    response_data = serializer.data
+                data['school_id'] = data.get('school_id', request.user.school_id)
+                is_valid, result = Utils.verify_ids(request, data, state='create', school_required=True)
+                if not is_valid:
+                    return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                serializer.save(**result)
+                notification = {
+                    'creator_id': request.user.id,
+                    'school_id': data['school_id'],
+                    'title': data['title'],
+                    'content': data['description'],
+                    'type': 'info',
+                }
+                target_audience = data.get('target_audience', None)
+                specifics = data.get('specifics', None)
 
-                    return ApiResponse.success(
-                        data=response_data,
-                        message='Schedule Created Successfully',
-                        http_status=status.HTTP_201_CREATED
-                    )
+                if target_audience:
+                    notification['target_audience'] = target_audience
+
+                if specifics:
+                    notification['specifics'] = specifics
+
+                Notification.objects.create(**notification)
+                response_data = serializer.data
+
+                return ApiResponse.success(
+                    data=response_data,
+                    message='Schedule Created Successfully',
+                    http_status=status.HTTP_201_CREATED
+                )
             return ApiResponse.error(http_data=serializer.errors)
         except Exception as error:
             return ApiResponse.error(
@@ -143,19 +141,12 @@ class ScheduleDetailView(APIView):
             ulid_obj = ULID.from_str(schedule_id.upper())
             schedule = Schedule.objects.get(id=str(ulid_obj))
             data = request.data.copy()
-            school_id = data['school_id'] if 'school_id' in data else None
             serializer = ScheduleBasicSerializer(schedule, data=data, partial=True)
             if serializer.is_valid():
-                if school_id:
-                    found_school = School.objects.filter(id=school_id).first()
-                    if not found_school:
-                        return ApiResponse.error(
-                            error='School does not exist',
-                            http_status=status.HTTP_400_BAD_REQUEST
-                        )
-                    serializer.save(updated_by_id=request.user.id, school_id=school_id)  # Set updated_by
-                else:
-                    serializer.save(updated_by_id=request.user.id)  # Set updated_by
+                is_valid, result = Utils.verify_ids(request, data, state='update')
+                if not is_valid:
+                    return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                serializer.save(**result)
                 response = serializer.data
                 return ApiResponse.success(
                     data=response,
@@ -174,7 +165,7 @@ class ScheduleDetailView(APIView):
             )
 
     def delete(self, request, schedule_id):
-        if request.user.role != 'admin':
+        if request.user.role not in ['admin', 'moderator']:
             return ApiResponse.error(
                 error='You do not have permission to delete this resource',
                 http_status=status.HTTP_403_FORBIDDEN
@@ -182,7 +173,15 @@ class ScheduleDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(schedule_id.upper())
             schedule = Schedule.objects.get(id=str(ulid_obj))
-            schedule.delete()
+            if request.user.role == 'admin':
+                schedule.delete()
+            else:
+                if schedule.is_deleted:
+                    return ApiResponse.error(
+                        error='Schedule already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                schedule.soft_delete()
             return ApiResponse.success(
                 message='Schedule Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

@@ -153,7 +153,7 @@ class AttachmentDetailView(APIView):
             )
 
     def delete(self, request, attachment_id):
-        if request.user.role != 'admin':
+        if request.user.role not in ['admin', 'moderator']:
             return ApiResponse.error(
                 error='You do not have permission to delete this resource',
                 http_status=status.HTTP_403_FORBIDDEN
@@ -161,13 +161,15 @@ class AttachmentDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(attachment_id.upper())
             attachment = Attachment.objects.get(id=str(ulid_obj))
-            if attachment.is_deleted:
-                return ApiResponse.error(
-                    error='Attachment already deleted',
-                    http_status=status.HTTP_400_BAD_REQUEST
-                )
-
-            attachment.soft_delete()
+            if request.user.role == 'admin':
+                attachment.delete()
+            else:
+                if attachment.is_deleted:
+                    return ApiResponse.error(
+                        error='Attachment already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                attachment.soft_delete()
             return ApiResponse.success(
                 message='Attachment Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

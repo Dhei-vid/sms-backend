@@ -3,6 +3,18 @@ from schools.models import School
 from api.helpers import ULIDField
 from users.models import CustomUser
 import datetime
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+
+def validate_specifics(value):
+    if not isinstance(value, list):
+        raise ValidationError('Specifics must be a list')
+
+    with transaction.atomic():
+        for item in value:
+            if not isinstance(item, str):
+                raise ValidationError('Each specific item must be a string')
 
 
 class Schedule(models.Model):
@@ -11,6 +23,13 @@ class Schedule(models.Model):
         ('exam', 'Exam'),
         ('event', 'Event'),
         ('meeting', 'Meeting'),
+        ('others', 'Others'),
+    ]
+
+    TARGET_CHOICES = [
+        ('general', 'General'),
+        ('private', 'Private'),
+        ('others', 'Others'),
     ]
 
     id = ULIDField(primary_key=True, editable=False)
@@ -33,6 +52,8 @@ class Schedule(models.Model):
     start_time = models.TimeField(null=True, blank=True)
     end_time = models.TimeField(null=True, blank=True)
     location = models.CharField(max_length=255, null=True, blank=True)
+    target_audience = models.CharField(max_length=20, choices=TARGET_CHOICES, default='general')
+    specifics = models.JSONField(null=True, blank=True, validators=[validate_specifics])
     status = models.CharField(max_length=10, null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
 

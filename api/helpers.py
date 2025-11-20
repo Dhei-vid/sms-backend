@@ -182,7 +182,8 @@ class Utils:
 
         school_id = data.get('school_id', request.user.school_id)
         driver_id = data.get('driver_id')
-        user_id = data.get('user_id', request.user.id)
+        user_id = data.get('user_id')
+        guardian_id = data.get('guardian_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -206,6 +207,14 @@ class Utils:
             if not found_driver:
                 return False, 'Driver Staff does not exist'
             save_params['driver_id'] = driver_id
+
+        if guardian_id:
+            found_guardian = Stakeholder.objects.filter(id=guardian_id).first()
+            if not found_guardian:
+                return False, 'Guardian does not exist'
+            if found_guardian.type != 'parent':
+                return False, 'Guardian must be a parent type stakeholder'
+            save_params['guardian_id'] = guardian_id
 
         if state == 'create':
             save_params['creator_id'] = request.user.id

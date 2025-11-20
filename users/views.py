@@ -23,19 +23,6 @@ from api.permissions import HasPermission
 bulk_default_password = settings.USER_PASSWORD
 
 
-# Create your views here.
-# class UsersView(APIView):
-#     authentication_classes = [JWTAuthentication]
-#     permission_classes = [IsAuthenticated]
-#
-#     def get(self, request):
-#         users = CustomUser.objects.all()
-#         serializer = CustomUserSerializer(users, many=True)
-#         return ApiResponse.success(
-#             data=serializer.data,
-#             message='Users Retrieved Successfully'
-#         )
-
 class UsersView(ListCreateAPIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
@@ -50,8 +37,6 @@ class UsersView(ListCreateAPIView):
         )
 
     def get_queryset(self):
-        # return CustomUser.objects.all()
-        # queryset = CustomUser.objects.all()
         if self.request.user.role in ['admin', 'moderator']:
             queryset = CustomUser.objects.all()
         else:
@@ -62,7 +47,7 @@ class UsersView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -80,28 +65,6 @@ class UsersView(ListCreateAPIView):
             data={'data': serializer.data},
             message='Users Retrieved Successfully'
         )
-
-    # def post(self, request):
-    #     try:
-    #         # request.data.creator_id = request.user.id
-    #         # serializer = CustomUserSerializer(data=request.data)
-    #         data = request.data.copy()  # Make a mutable copy of the data
-    #         data['creator_id'] = request.user.id  # Set creator_id from logged-in user
-    #         data['password'] = "12345678"  # Set a default password
-    #         serializer = CustomUserSerializer(data=data)
-    #         if serializer.is_valid():
-    #             serializer.save()
-    #             return ApiResponse.success(
-    #                 data=serializer.data,
-    #                 message='User Created Successfully',
-    #                 http_status=status.HTTP_201_CREATED
-    #             )
-    #         return ApiResponse.error(http_data=serializer.errors)
-    #     except Exception as error:
-    #         return ApiResponse.error(
-    #             error=f'Error creating user: {str(error)}',
-    #             http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
-    #         )
 
     def post(self, request):
         try:
@@ -285,7 +248,7 @@ class UserDetailView(APIView):
             )
 
     def delete(self, request, user_id):
-        if request.user.role != 'admin':
+        if request.user.role not in ['admin', 'moderator']:
             return ApiResponse.error(
                 error='You do not have permission to delete this resource',
                 http_status=status.HTTP_403_FORBIDDEN
@@ -293,12 +256,15 @@ class UserDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
-            if user.is_deleted and user:
-                return ApiResponse.error(
-                    error='User already deleted',
-                    http_status=status.HTTP_400_BAD_REQUEST
-                )
-            user.soft_delete()
+            if request.user.role == 'admin':
+                user.delete()
+            else:
+                if user.is_deleted and user:
+                    return ApiResponse.error(
+                        error='User already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                user.soft_delete()
             return ApiResponse.success(
                 message='User Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT
