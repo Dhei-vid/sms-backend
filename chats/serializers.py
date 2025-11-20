@@ -9,7 +9,15 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Message
-        fields = ['id', 'content', 'content_type', 'role', 'model_type', 'sender', 'created_at']
+        fields = [
+            'id',
+            'content',
+            'content_type',
+            'role',
+            'model_type',
+            'sender',
+            'created_at'
+        ]
 
     def get_sender(self, obj):
         if obj.sender:
@@ -17,7 +25,8 @@ class MessageSerializer(serializers.ModelSerializer):
                 'id': obj.sender.id,
                 'first_name': obj.sender.first_name,
                 'last_name': obj.sender.last_name,
-                'username': obj.sender.username
+                'username': obj.sender.username,
+                'role': obj.sender.role
             }
         return None
 
@@ -30,14 +39,31 @@ class ChatSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Chat
-        fields = ['id',  'creator_id',  'updated_by_id',  'title', 'participants', 'messages',  'creator',  'updated_by',  'created_at',  'updated_at']
+        fields = [
+            'id',
+            'creator_id',
+            'updated_by_id',
+            'school_id',
+            'title',
+            'participants',
+            'messages',
+            'type',
+            'is_deleted',
+            'creator',
+            'updated_by',
+            'school',
+            'created_at',
+            'updated_at',
+            'deleted_at'
+        ]
 
     def get_participants(self, obj):
         return [{
             'id': user.id,
             'first_name': user.first_name,
             'last_name': user.last_name,
-            'username': user.username
+            'username': user.username,
+            'role': user.role
         } for user in obj.participants.all()]
 
 
@@ -56,6 +82,8 @@ class ChatRequestSerializer(serializers.Serializer):
         required=False,
         default='text/plain'
     )
+    type = serializers.CharField(required=False, allow_null=True)
+    school_id = serializers.CharField(required=False, allow_null=True)
     model_type = serializers.ChoiceField(
         choices=ChatService.CHAT_MODELS,
         required=False,
