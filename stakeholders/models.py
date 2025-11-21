@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 import datetime
+from django.core.validators import MinValueValidator
 
 
 # Create your models here.
@@ -175,11 +176,14 @@ class Stakeholder(models.Model):
     common_exam_score = models.CharField(max_length=50, null=True, blank=True)
     performance_highlights = models.CharField(max_length=100, null=True, blank=True)
     transfer_reason = models.CharField(max_length=255, null=True, blank=True)
+    stage = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1, "Stage must be a positive integer greater or equal to 1")])
+    admin_notes = models.TextField(max_length=1000, null=True, blank=True)
+    initial_status = models.CharField(max_length=50, null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
 
     # Timestamp fields
     date_joined = models.DateTimeField(null=True, blank=True, default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
-    is_deleted = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
 

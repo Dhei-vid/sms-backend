@@ -273,3 +273,6 @@ GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID')
 
 LOOP_TIME = int(os.getenv('LOOP_TIME', '45'))  # Default to 45 seconds if not set
 ENABLE_ML_MODELS = os.getenv('ENABLE_ML_MODELS', 'false').lower() == 'true'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')

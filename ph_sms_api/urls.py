@@ -18,9 +18,14 @@ from django.contrib import admin
 from django.urls import path, include
 import os
 from django.http import HttpResponse
+from django.conf import settings
+from django.conf.urls.static import static
 
 urlpatterns = [
     path('', lambda request: HttpResponse(f"{os.getenv('APP_NAME')} is Ok"), name='home'),
     path('admin/', admin.site.urls),
     path('api/', include('api.urls')),
 ]
+
+if settings.DEBUG and settings.APP_ENVIRONMENT == 'development':
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

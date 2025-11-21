@@ -10,6 +10,7 @@ from transports.models import Transport
 from attachments.models import Attachment
 from notes.models import Note
 from notes.serializers import NoteRelationSerializer
+from api.helpers import Utils
 
 
 class StakeholderBasicSerializer(serializers.ModelSerializer):
@@ -46,7 +47,15 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'children',
             'relationship_to_student',
             'occupation',
+            'stage',
+            'performance_highlights',
+            'common_exam_score',
+            'last_grade_completed',
+            'current_previous_school',
+            'transfer_reason',
             'residential_address',
+            'admin_notes',
+            'initial_status',
             'date_joined',
             'created_at',
             'updated_at'
@@ -66,6 +75,7 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     transport_details = SerializerMethodField()
     attachments = serializers.SerializerMethodField()
     notes = serializers.SerializerMethodField()
+    stage_text = SerializerMethodField()
 
     def get_children_details(self, obj):
         if not obj.children:
@@ -114,6 +124,15 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'relationship_to_student',
             'occupation',
             'residential_address',
+            'stage',
+            'stage_text',
+            'performance_highlights',
+            'common_exam_score',
+            'last_grade_completed',
+            'current_previous_school',
+            'transfer_reason',
+            'admin_notes',
+            'initial_status',
             'date_joined',
             'is_deleted',
             'user',
@@ -171,3 +190,6 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     def get_notes(self, obj):
         notes = Note.objects.filter(user_id=obj.user_id)
         return NoteRelationSerializer(notes, many=True).data
+
+    def get_stage_text(self, obj):
+        text = Utils.get_stakeholder_stage(obj.stage)

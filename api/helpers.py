@@ -223,6 +223,26 @@ class Utils:
 
         return True, save_params
 
+    @staticmethod
+    def get_stakeholder_stage(value):
+        stage = 'Inquires/Interest'
+
+        match value:
+            case 2:
+                stage = 'Application Started'
+            case 3:
+                stage = 'Submitted Forms'
+            case 4:
+                stage = 'Under Review'
+            case 5:
+                stage = 'Accepted Offers'
+            case 6:
+                stage = 'Enrolled/Confirmed'
+            case _:
+                pass
+
+        return stage
+
 
 class AsyncJWTAuthentication(JWTAuthentication):
     def authenticate(self, request):

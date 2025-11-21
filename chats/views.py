@@ -9,7 +9,7 @@ import os
 from django.conf import settings
 from django.utils import timezone
 from asgiref.sync import sync_to_async
-from api.helpers import ApiResponse, Utils
+from api.helpers import ApiResponse
 from django.core.exceptions import ObjectDoesNotExist
 from rest_framework.generics import ListCreateAPIView
 from api.pagination import CustomPagination

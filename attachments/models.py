@@ -13,6 +13,9 @@ class Attachment(models.Model):
         ("common entrance result slip", "Common Entrance Result Slip"),
         ("immunization record", "Immunization Record"),
         ("passport photo", "Passport Photo"),
+        ("previous grade final report", "Previous Grade Final Report"),
+        ("degree certificate", "Degree Certificate"),
+        ("medical report", "Medical Report"),
         ("others", "Others")
     ]
 
