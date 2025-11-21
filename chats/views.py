@@ -75,7 +75,7 @@ class ChatPostView(AsyncAPIView):
         if serializer.is_valid():
             data = serializer.validated_data
             chat_id = data.get('id')
-            school_id = data.get('school_id')
+            school_id = data.get('school_id', request.user.school_id)
             chat_title = data.get('title')
             model_type = data.get('model_type')
             use_embedded_data = data.get('use_embedded_data')
@@ -84,12 +84,13 @@ class ChatPostView(AsyncAPIView):
             request_history = data.get('history', [])
             user_role = 'user'
             ai_user = None
-            chat_type = data.get('type')
+            chat_type = data.get('type', None)
             timezone_string = f'{timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}'
             ai_response = {}
+            found_school = None
 
             try:
-                if school_id:
+                if school_id and chat_type and chat_type != 'ai':
                     # Run the ORM query safely in a separate thread
                     found_school = await sync_to_async(
                         lambda: School.objects.filter(id=school_id).first()
@@ -131,12 +132,33 @@ class ChatPostView(AsyncAPIView):
                 if save_chat:
                     # Create or retrieve chat
                     if chat_id:
-                        chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), participants=user)
+                        if not chat_type or chat_type == 'ai':
+                            chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), participants=user)
+                        else:
+                            chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), type=chat_type)
+                            is_user_participant = await sync_to_async(chat.participants.filter(id=request.user.id).exists)()
+                            if not is_user_participant:
+                                if app_env == 'development':
+                                    print(f"Adding User {request.user.username} to chat participants")
+                                await sync_to_async(chat.participants.add)(request.user)
 
                         if app_env == 'development':
                             print(f"Chat ID Found: {chat}")
                     else:
-                        chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id, school_id=found_school.id if school_id else None)
+                        if not chat_type or chat_type == 'ai':
+                            chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id)
+                        else:
+                            found_chat = await sync_to_async(lambda: Chat.objects.filter(school_id=found_school.id if found_school else None, type=chat_type).order_by("created_at").first())()
+                            if chat_type == 'general' or chat_type == 'staff' and found_chat:
+                                chat = found_chat
+                            else:
+                                chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id, school_id=found_school.id if found_school else None, type=chat_type)
+                            is_user_participant = await sync_to_async(
+                                chat.participants.filter(id=request.user.id).exists)()
+                            if not is_user_participant:
+                                if app_env == 'development':
+                                    print(f"Adding User {request.user.username} to chat participants")
+                                await sync_to_async(chat.participants.add)(request.user)
 
                         if app_env == 'development':
                             print(f"Chat ID Not Found: {chat}")

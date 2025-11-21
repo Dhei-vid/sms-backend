@@ -2,6 +2,7 @@ from rest_framework import serializers
 from .models import Chat, Message
 from .services.chat_service import ChatService
 from users.serializers import UserBasicSerializer
+from schools.serializers import SchoolBasicSerializer
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -36,6 +37,7 @@ class ChatSerializer(serializers.ModelSerializer):
     participants = serializers.SerializerMethodField()
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
+    school = SchoolBasicSerializer(read_only=True)
 
     class Meta:
         model = Chat
