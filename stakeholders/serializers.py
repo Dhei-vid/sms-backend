@@ -46,6 +46,14 @@ def validate_documents(value):
                 #     raise serializers.ValidationError("File size must not exceed 5 MB.")
 
 
+def validate_permissions(value):
+    if not isinstance(value, list):
+        raise ValidationError('Permissions must be a list of strings')
+    for item in value:
+        if not isinstance(item, str):
+            raise ValidationError('Each permission must be a string')
+
+
 class StakeholderBasicSerializer(serializers.ModelSerializer):
     class Meta:
         model = Stakeholder
@@ -85,6 +93,12 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'last_grade_completed',
             'current_previous_school',
             'transfer_reason',
+            'emergency_contact_and_phone',
+            'employment_type',
+            'contract_start_date',
+            'contract_end_date',
+            'annual_leave_entitlement',
+            'school_email',
             'admin_notes',
             'initial_status',
             'parent_name',
@@ -162,6 +176,12 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'current_previous_school',
             'transfer_reason',
             'admin_notes',
+            'emergency_contact_and_phone',
+            'employment_type',
+            'contract_start_date',
+            'contract_end_date',
+            'annual_leave_entitlement',
+            'school_email',
             'initial_status',
             'parent_name',
             'date_joined',
@@ -245,3 +265,11 @@ class AdmissionSerializer(serializers.Serializer):
     admin_notes = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     date_joined = serializers.DateField(required=False, allow_null=True)
     documents = serializers.ListField(required=False, allow_null=True, validators=[validate_documents])
+    emergency_contact_and_phone = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    position = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    employment_type = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    contract_start_date = serializers.DateField(required=False, allow_null=True)
+    contract_end_date = serializers.DateField(required=False, allow_null=True)
+    annual_leave_entitlement = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    school_email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)
+    permissions = serializers.ListField(required=False, allow_null=True, validators=[validate_permissions])

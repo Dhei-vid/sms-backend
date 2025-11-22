@@ -48,43 +48,6 @@ class CustomUser(AbstractUser):
         editable=False
     )
 
-    gender = models.CharField(
-        max_length=10,
-        choices=GENDER_CHOICES,
-        default='other'
-    )
-
-    role = models.CharField(
-        max_length=20,
-        choices=ROLE_CHOICES,
-        default='user'
-    )
-
-    middle_name = models.CharField(max_length=20, null=True, blank=True)
-    phone_number = models.CharField(max_length=20, null=True, blank=True)
-    residential_address = models.CharField(max_length=500, null=True, blank=True)
-    date_of_birth = models.DateField(null=True, blank=True)
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
-    profile_image_url = models.URLField(max_length=500, null=True, blank=True)
-    profile_image_public_id = models.CharField(max_length=200, null=True, blank=True)
-    language_preference = models.CharField(max_length=10, default='en')
-
-    theme = models.CharField(
-        max_length=10,
-        choices=THEME_CHOICES,
-        default='light'
-    )
-
-    api_usage = models.IntegerField(default=0)
-    model_preferences = models.JSONField(default=list, blank=True)
-    training_data = models.JSONField(default=list, blank=True)
-    personalization_settings = models.JSONField(default=dict, blank=True)
-    two_factor_enabled = models.BooleanField(default=False)
-    data_sharing_consent = models.BooleanField(default=True)
-    permissions = models.JSONField(default=list, blank=True, validators=[validate_permissions], help_text='List of permission strings')
-    ip_address = models.CharField(max_length=20, null=True, blank=True)
-    last_login_ip = models.CharField(max_length=20, null=True, blank=True)
-
     creator = models.ForeignKey(
         'self',
         on_delete=models.CASCADE,
@@ -106,6 +69,28 @@ class CustomUser(AbstractUser):
         null=True,
         blank=True
     )
+
+    middle_name = models.CharField(max_length=20, null=True, blank=True)
+    phone_number = models.CharField(max_length=20, null=True, blank=True)
+    gender = models.CharField(max_length=10, choices=GENDER_CHOICES, default='other')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='user')
+    residential_address = models.CharField(max_length=500, null=True, blank=True)
+    date_of_birth = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
+    profile_image_url = models.URLField(max_length=500, null=True, blank=True)
+    profile_image_public_id = models.CharField(max_length=200, null=True, blank=True)
+    language_preference = models.CharField(max_length=10, default='en')
+    theme = models.CharField(max_length=10, choices=THEME_CHOICES, default='light')
+    api_usage = models.IntegerField(default=0)
+    model_preferences = models.JSONField(default=list, blank=True)
+    training_data = models.JSONField(default=list, blank=True)
+    personalization_settings = models.JSONField(default=dict, blank=True)
+    two_factor_enabled = models.BooleanField(default=False)
+    data_sharing_consent = models.BooleanField(default=True)
+    permissions = models.JSONField(default=list, blank=True, validators=[validate_permissions], help_text='List of permission strings')
+    ip_address = models.CharField(max_length=20, null=True, blank=True)
+    last_login_ip = models.CharField(max_length=20, null=True, blank=True)
+
 
     is_deleted = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)

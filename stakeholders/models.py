@@ -178,10 +178,16 @@ class Stakeholder(models.Model):
     admin_notes = models.TextField(max_length=1000, null=True, blank=True)
     initial_status = models.CharField(max_length=50, null=True, blank=True)
     parent_name = models.CharField(max_length=100, null=True, blank=True)
+    emergency_contact_and_phone = models.CharField(max_length=255, null=True, blank=True)
+    employment_type = models.CharField(max_length=255, null=True, blank=True)
+    annual_leave_entitlement = models.CharField(max_length=255, null=True, blank=True)
+    school_email = models.EmailField(max_length=255, null=True, blank=True, unique=True)
     is_deleted = models.BooleanField(default=False)
 
     # Timestamp fields
     date_joined = models.DateTimeField(null=True, blank=True, default=timezone.now)
+    contract_start_date = models.DateField(null=True, blank=True)
+    contract_end_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
