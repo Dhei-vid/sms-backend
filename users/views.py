@@ -428,11 +428,9 @@ class AdmissionRegisterView(APIView):
                 if user_serializer.is_valid():
                     if app_env == 'development':
                         print(f'User Serializer Passed: {admission_data}')
-                    is_valid, result = Utils.verify_ids(request, admission_data, state='create' if found_user else 'update', school_required=True)
+                    is_valid, result = Utils.verify_ids(request, admission_data, state=state, school_required=True)
                     if not is_valid:
                         return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
-                    if not result.get('creator_id'):
-                        result['creator_id'] = request.user.id
                     user_serializer.save(**result)
                     if not found_user:
                         found_user = CustomUser.objects.filter(email=user_serializer.data['email']).first()
@@ -465,7 +463,7 @@ class AdmissionRegisterView(APIView):
                                         users=[str(found_user.id)],  # Store user ID as a string
                                     )
                                     # Utils.send_password_email(user=found_user, password=default_password)
-                            is_valid, result = Utils.verify_ids(request, admission_data, state='create', school_required=True)
+                            is_valid, result = Utils.verify_ids(request, admission_data, state=state, school_required=True)
                             if not is_valid:
                                 return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                             stakeholder_serializer.save(**result)
