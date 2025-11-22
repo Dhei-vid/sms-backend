@@ -4,7 +4,7 @@ from .models import CustomUser
 
 @admin.register(CustomUser)
 class CustomUserAdmin(admin.ModelAdmin):
-    list_display = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'phone_number',  'address', 'status', 'is_active')
+    list_display = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'phone_number',  'residential_address', 'status', 'is_active')
     list_filter = ('role', 'status', 'gender', 'is_active', 'date_joined')
     search_fields = ('username', 'email', 'first_name', 'last_name')
     readonly_fields = ('id', 'date_joined', 'updated_at')
@@ -12,7 +12,7 @@ class CustomUserAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ('Personal Info', {
-            'fields': ('username', 'password', 'email', 'first_name', 'last_name', 'birthday', 'gender', 'phone_number', 'address',)
+            'fields': ('username', 'password', 'email', 'first_name', 'last_name', 'birthday', 'gender', 'phone_number', 'residential_address',)
         }),
         ('Status & Role', {
             'fields': ('role', 'status', 'is_active', 'is_staff', 'is_superuser')
@@ -41,7 +41,7 @@ class CustomUserAdmin(admin.ModelAdmin):
         (None, {
             'classes': ('wide',),
             'fields': (
-                'username', 'password', 'email', 'first_name', 'last_name', 'phone_number', 'address',
+                'username', 'password', 'email', 'first_name', 'last_name', 'phone_number', 'residential_address',
                 'role', 'status', 'gender', 'birthday', 'groups', 'user_permissions'
             )
         }),

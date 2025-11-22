@@ -60,8 +60,9 @@ class CustomUser(AbstractUser):
         default='user'
     )
 
+    middle_name = models.CharField(max_length=20, null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
-    address = models.CharField(max_length=500, null=True, blank=True)
+    residential_address = models.CharField(max_length=500, null=True, blank=True)
     date_of_birth = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
     profile_image_url = models.URLField(max_length=500, null=True, blank=True)

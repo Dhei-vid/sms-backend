@@ -138,7 +138,6 @@ class Stakeholder(models.Model):
     emergency_contact = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='emergency_contact_students')
     school = models.ForeignKey('schools.School', on_delete=models.CASCADE, null=True, related_name='school_stakeholders')
     type = models.CharField(max_length=10, choices=STAKEHOLDER_TYPES)
-    phone = models.CharField(max_length=15, null=True, blank=True)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='active')
 
     # Teacher specific fields
@@ -148,7 +147,7 @@ class Stakeholder(models.Model):
     assigned_classes = models.JSONField(default=list, blank=True, null=True, validators=[validate_assigned_classes])
     qualification = models.CharField(max_length=100, null=True, blank=True)
     salary = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    admission_number = models.CharField(max_length=100, null=True, blank=True)
+    admission_number = models.CharField(max_length=100, null=True, blank=True, unique=True)
     school_fees = models.JSONField(default=dict, null=True, blank=True, validators=[validate_school_fees])
     hostel = models.JSONField(default=dict, null=True, blank=True, validators=[validate_hostel])
     transport = models.JSONField(default=dict, null=True, blank=True, validators=[validate_transport])
@@ -168,7 +167,6 @@ class Stakeholder(models.Model):
     children = models.JSONField(default=list, blank=True, validators=[validate_children])
     relationship_to_student = models.CharField(max_length=50, null=True, blank=True)
     occupation = models.CharField(max_length=100, null=True, blank=True)
-    residential_address = models.TextField(null=True, blank=True)
 
     # New Fields
     current_previous_school = models.CharField(max_length=100, null=True, blank=True)
@@ -179,6 +177,7 @@ class Stakeholder(models.Model):
     stage = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1, "Stage must be a positive integer greater or equal to 1")])
     admin_notes = models.TextField(max_length=1000, null=True, blank=True)
     initial_status = models.CharField(max_length=50, null=True, blank=True)
+    parent_name = models.CharField(max_length=100, null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
 
     # Timestamp fields

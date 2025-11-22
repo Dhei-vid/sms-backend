@@ -11,6 +11,39 @@ from attachments.models import Attachment
 from notes.models import Note
 from notes.serializers import NoteRelationSerializer
 from api.helpers import Utils
+from django.core.exceptions import ValidationError
+from schools.models import School
+from users.models import CustomUser
+
+
+def validate_school(value):
+    if not value:
+        raise ValidationError('School ID is required')
+    found_school = School.objects.filter(id=value).exists()
+    if not found_school:
+        raise ValidationError('School with ID does not exist')
+
+
+def validate_stage(value):
+    if value < 1:
+        raise ValidationError('Stage must be 1 and above')
+
+
+def validate_documents(value):
+    if not isinstance(value, list):
+        raise ValidationError('Documents must be a list of attachment')
+    for index, item in enumerate(value):
+        if not isinstance(item, dict):
+            raise ValidationError('Each document must be a dict')
+        required_keys = ['name', 'type', 'file']
+        for document in value:
+            for key in required_keys:
+                if key not in document:
+                    raise ValidationError(f'Missing required key in document: {key} in index: {index}')
+                # max_size = 5 * 1024 * 1024  # 5 MB
+                # file = document.get('file')
+                # if file.size > max_size:
+                #     raise serializers.ValidationError("File size must not exceed 5 MB.")
 
 
 class StakeholderBasicSerializer(serializers.ModelSerializer):
@@ -25,7 +58,6 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'primary_contact_id',
             'emergency_contact_id',
             'type',
-            'phone',
             'status',
             'position',
             'admission_number',
@@ -53,9 +85,9 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'last_grade_completed',
             'current_previous_school',
             'transfer_reason',
-            'residential_address',
             'admin_notes',
             'initial_status',
+            'parent_name',
             'date_joined',
             'created_at',
             'updated_at'
@@ -98,7 +130,6 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'primary_contact_id',
             'emergency_contact_id',
             'type',
-            'phone',
             'status',
             'position',
             'admission_number',
@@ -123,7 +154,6 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'children_details',
             'relationship_to_student',
             'occupation',
-            'residential_address',
             'stage',
             'stage_text',
             'performance_highlights',
@@ -133,6 +163,7 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'transfer_reason',
             'admin_notes',
             'initial_status',
+            'parent_name',
             'date_joined',
             'is_deleted',
             'user',
@@ -193,3 +224,24 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
 
     def get_stage_text(self, obj):
         text = Utils.get_stakeholder_stage(obj.stage)
+
+
+class AdmissionSerializer(serializers.Serializer):
+    first_name = serializers.CharField(required=True)
+    last_name = serializers.CharField(required=True)
+    middle_name = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    school_id = serializers.CharField(required=True, validators=[validate_school])
+    username = serializers.CharField(required=True)
+    email = serializers.EmailField(required=True)
+    date_of_birth = serializers.DateField(required=False, allow_null=True)
+    gender = serializers.ChoiceField(required=True, choices=CustomUser.GENDER_CHOICES)
+    class_assigned = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    admission_number = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    role = serializers.ChoiceField(required=True, choices=CustomUser.ROLE_CHOICES)
+    password = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    parent_name = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    stage = serializers.IntegerField(default=1, validators=[validate_stage])
+    initial_status = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    admin_notes = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    date_joined = serializers.DateField(required=False, allow_null=True)
+    documents = serializers.ListField(required=False, allow_null=True, validators=[validate_documents])

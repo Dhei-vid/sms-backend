@@ -9,20 +9,19 @@ class StakeholderAdmin(admin.ModelAdmin):
     list_display = (
         'id',
         'type',
-        'phone',
         'status',
         'school_link',
         'created_at',
         'updated_at'
     )
     list_filter = ('type', 'status', 'school', 'created_at')
-    search_fields = ('id', 'phone', 'position', 'business', 'grade')
+    search_fields = ('id', 'phone_number', 'position', 'business', 'grade')
     readonly_fields = ('id', 'created_at', 'updated_at')
     ordering = ('-created_at',)
 
     fieldsets = (
         ('Basic Information', {
-            'fields': ('id', 'type', 'phone', 'status', 'user', 'school', 'creator', 'updated_by')
+            'fields': ('id', 'type', 'status', 'user', 'school', 'creator', 'updated_by')
         }),
         ('Teacher Details', {
             'fields': ('position', 'subjects', 'class_assigned', 'assigned_classes', 'qualification', 'salary', 'bank'),
@@ -37,7 +36,7 @@ class StakeholderAdmin(admin.ModelAdmin):
             'classes': ('collapse',),
         }),
         ('Parent Details', {
-            'fields': ('children', 'relationship_to_student', 'occupation', 'address'),
+            'fields': ('children', 'relationship_to_student', 'occupation'),
             'classes': ('collapse',),
         }),
         ('Timestamps', {
