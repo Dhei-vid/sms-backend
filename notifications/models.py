@@ -47,6 +47,7 @@ class Notification(models.Model):
     TYPE_CHOICES = [
         ('info', 'Info'),
         ('notice', 'Notice'),
+        ('log', 'Log'),
         ('warning', 'Warning'),
         ('success', 'Success'),
         ('error', 'Error'),

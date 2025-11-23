@@ -114,8 +114,8 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     updated_by = CustomUserSerializer(read_only=True)
     user = CustomUserSerializer(read_only=True)
     school = SchoolRelationSerializer(read_only=True)
-    primary_contact = StakeholderBasicSerializer(read_only=True)
-    emergency_contact = StakeholderBasicSerializer(read_only=True)
+    primary_contact = SerializerMethodField()
+    emergency_contact = SerializerMethodField()
     children_details = serializers.SerializerMethodField()
     hostel_details = SerializerMethodField()
     transport_details = SerializerMethodField()
@@ -244,6 +244,16 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
 
     def get_stage_text(self, obj):
         text = Utils.get_stakeholder_stage(obj.stage)
+
+    def get_primary_contact(self, obj):
+        if not obj.primary_contact:
+            return None
+        return StakeholderRelationSerializer(obj.primary_contact, context=self.context).data
+
+    def get_emergency_contact(self, obj):
+        if not obj.emergency_contact:
+            return None
+        return StakeholderRelationSerializer(obj.emergency_contact, context=self.context).data
 
 
 class AdmissionSerializer(serializers.Serializer):

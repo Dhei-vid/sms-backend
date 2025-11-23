@@ -180,6 +180,10 @@ class Utils:
         driver_id = data.get('driver_id')
         user_id = data.get('user_id')
         guardian_id = data.get('guardian_id')
+        primary_contact_id = data.get('primary_contact_id')
+        emergency_contact_id = data.get('emergency_contact_id')
+        supervisor_id = data.get('supervisor_id')
+        staff_member_id = data.get('staff_member_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -211,6 +215,30 @@ class Utils:
             if found_guardian.type != 'parent':
                 return False, 'Guardian must be a parent type stakeholder'
             save_params['guardian_id'] = guardian_id
+
+        if emergency_contact_id:
+            found_emergency_contact = Stakeholder.objects.filter(id=emergency_contact_id).first()
+            if not found_emergency_contact:
+                return False, 'Emergency contact is not a valid user'
+            save_params['emergency_contact_id'] = emergency_contact_id
+
+        if primary_contact_id:
+            found_primary_contact = Stakeholder.objects.filter(id=primary_contact_id).first()
+            if not found_primary_contact:
+                return False, 'Primary contact is not a valid stakeholder'
+            save_params['primary_contact_id'] = primary_contact_id
+
+        if staff_member_id:
+            found_staff_member = Stakeholder.objects.filter(id=staff_member_id).first()
+            if not found_staff_member:
+                return False, 'Staff member is not a valid stakeholder'
+            save_params['staff_member_id'] = staff_member_id
+
+        if supervisor_id:
+            found_supervisor = Stakeholder.objects.filter(id=supervisor_id).first()
+            if not found_supervisor:
+                return False, 'Supervisor is not a valid stakeholder'
+            save_params['supervisor_id'] = supervisor_id
 
         if state == 'create':
             save_params['creator_id'] = request.user.id

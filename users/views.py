@@ -373,7 +373,8 @@ class BulkUsersAddView(APIView):
 
                             # Send notification to user
                             Notification.objects.create(
-                                creator_id=request.user.id,
+                                creator_id=saved_result.id,
+                                updated_by_id=request.user.id,
                                 title='Welcome to the System',
                                 content=f'Your account has been created. Your default password is: {default_password}',
                                 type='success',
@@ -455,14 +456,18 @@ class AdmissionRegisterView(APIView):
                                         user_id=found_user.id,
                                         currency='NGN',
                                     )
+                                    # Utils.send_password_email(user=found_user, password=default_password)
+                                title = 'Welcome to the System'
+                                found_notification = Notification.objects.filter(title=title, creator_id=found_user.id).first()
+                                if not found_notification:
                                     Notification.objects.create(
-                                        creator_id=request.user.id,
-                                        title='Welcome to the System',
+                                        creator_id=found_user.id,
+                                        updated_by_id=request.user.id,
+                                        title=title,
                                         content=f'Your account and a wallet has been created. Your default password is: {default_password}',
                                         type='success',
                                         users=[str(found_user.id)],  # Store user ID as a string
                                     )
-                                    # Utils.send_password_email(user=found_user, password=default_password)
                             is_valid, result = Utils.verify_ids(request, admission_data, state=state, school_required=True)
                             if not is_valid:
                                 return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)

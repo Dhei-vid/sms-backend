@@ -93,6 +93,7 @@ INSTALLED_APPS = [
     'cbts',
     'notes',
     'attachments',
+    'user_requests',
 ]
 
 MIDDLEWARE = [
