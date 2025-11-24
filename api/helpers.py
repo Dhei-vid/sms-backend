@@ -11,12 +11,8 @@ from datetime import datetime
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from django.contrib.auth import get_user_model
 from rest_framework_simplejwt.settings import api_settings
-from functools import wraps
-import json
 from rest_framework import status
 from rest_framework.response import Response
-from django.http import JsonResponse, HttpResponse
-from asgiref.sync import sync_to_async
 
 
 class ULIDField(models.CharField):
@@ -173,6 +169,110 @@ class Utils:
             recipient_list=[user.email],
             html_message=html_message
         )
+
+    @staticmethod
+    def verify_ids(request, data, state='update', school_required=False):
+        from schools.models import School
+        from stakeholders.models import Stakeholder
+        from users.models import CustomUser
+
+        school_id = data.get('school_id', request.user.school_id)
+        driver_id = data.get('driver_id')
+        user_id = data.get('user_id')
+        guardian_id = data.get('guardian_id')
+        primary_contact_id = data.get('primary_contact_id')
+        emergency_contact_id = data.get('emergency_contact_id')
+        supervisor_id = data.get('supervisor_id')
+        staff_member_id = data.get('staff_member_id')
+        coverage_staff_id = data.get('coverage_staff_id')
+
+        if school_required and state == 'create' and not school_id:
+            return False, 'School is required for creating'
+
+        save_params = {}
+
+        if school_id:
+            found_school = School.objects.filter(id=school_id).first()
+            if not found_school:
+                return False, 'School does not exist'
+            save_params['school_id'] = school_id
+
+        if user_id:
+            found_user = CustomUser.objects.filter(id=user_id).first()
+            if not found_user:
+                return False, 'User does not exist'
+            save_params['user_id'] = user_id
+
+        if driver_id:
+            found_driver = Stakeholder.objects.filter(id=driver_id, type='staff').first()
+            if not found_driver:
+                return False, 'Driver Staff does not exist'
+            save_params['driver_id'] = driver_id
+
+        if guardian_id:
+            found_guardian = Stakeholder.objects.filter(id=guardian_id).first()
+            if not found_guardian:
+                return False, 'Guardian does not exist'
+            if found_guardian.type != 'parent':
+                return False, 'Guardian must be a parent type stakeholder'
+            save_params['guardian_id'] = guardian_id
+
+        if emergency_contact_id:
+            found_emergency_contact = Stakeholder.objects.filter(id=emergency_contact_id).first()
+            if not found_emergency_contact:
+                return False, 'Emergency contact is not a valid user'
+            save_params['emergency_contact_id'] = emergency_contact_id
+
+        if primary_contact_id:
+            found_primary_contact = Stakeholder.objects.filter(id=primary_contact_id).first()
+            if not found_primary_contact:
+                return False, 'Primary contact is not a valid stakeholder'
+            save_params['primary_contact_id'] = primary_contact_id
+
+        if staff_member_id:
+            found_staff_member = Stakeholder.objects.filter(id=staff_member_id).first()
+            if not found_staff_member:
+                return False, 'Staff member is not a valid stakeholder'
+            save_params['staff_member_id'] = staff_member_id
+
+        if supervisor_id:
+            found_supervisor = Stakeholder.objects.filter(id=supervisor_id).first()
+            if not found_supervisor:
+                return False, 'Supervisor is not a valid stakeholder'
+            save_params['supervisor_id'] = supervisor_id
+
+        if coverage_staff_id:
+            found_coverage_staff = Stakeholder.objects.filter(id=coverage_staff_id).first()
+            if not found_coverage_staff:
+                return False, 'Coverage Staff is not a valid stakeholder'
+            save_params['coverage_staff_id'] = coverage_staff_id
+
+        if state == 'create':
+            save_params['creator_id'] = request.user.id
+        else:
+            save_params['updated_by_id'] = request.user.id
+
+        return True, save_params
+
+    @staticmethod
+    def get_stakeholder_stage(value):
+        stage = 'Inquires/Interest'
+
+        match value:
+            case 2:
+                stage = 'Application Started'
+            case 3:
+                stage = 'Submitted Forms'
+            case 4:
+                stage = 'Under Review'
+            case 5:
+                stage = 'Accepted Offers'
+            case 6:
+                stage = 'Enrolled/Confirmed'
+            case _:
+                pass
+
+        return stage
 
 
 class AsyncJWTAuthentication(JWTAuthentication):

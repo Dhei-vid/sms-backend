@@ -38,20 +38,12 @@ CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
     "http://127.0.0.1:8080",
-    'https://benion-ml-api.onrender.com',
-    'https://lovable.dev',
-    'https://e33112a7e0e9.ngrok-free.app',
-    'https://benion-academia.web.app'
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
 ALLOWED_HOSTS = [
-    "benion-ml-api.onrender.com",
-    "lovable.dev",
     "localhost",
     "127.0.0.1",
-    'e33112a7e0e9.ngrok-free.app',
-    'benion-academia.web.app',
 ]
 
 CORS_ALLOW_HEADERS = [
@@ -99,6 +91,9 @@ INSTALLED_APPS = [
     'transports',
     'hostels',
     'cbts',
+    'notes',
+    'attachments',
+    'user_requests',
 ]
 
 MIDDLEWARE = [
@@ -279,3 +274,6 @@ GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID')
 
 LOOP_TIME = int(os.getenv('LOOP_TIME', '45'))  # Default to 45 seconds if not set
 ENABLE_ML_MODELS = os.getenv('ENABLE_ML_MODELS', 'false').lower() == 'true'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')

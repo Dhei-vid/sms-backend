@@ -16,10 +16,11 @@ class NotificationBasicSerializer(serializers.ModelSerializer):
             'title',
             'content',
             'type',
-            'is_read',
             'users',
             'read_users',
             'classes',
+            'target_audience',
+            'specifics',
             'status',
             'created_at',
             'updated_at',
@@ -46,21 +47,25 @@ class NotificationRelationSerializer(serializers.ModelSerializer):
             'title',
             'content',
             'type',
-            'is_read',
             'users',
             'read_users',
             'users_details',
             'classes',
+            'target_audience',
+            'specifics',
             'status',
+            'is_deleted',
             'creator',
             'updated_by',
             'school',
             'created_at',
             'updated_at',
+            'deleted_at',
         ]
-        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'creator_id', 'updated_by_id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'creator_id', 'updated_by_id', 'created_at', 'updated_at',  'is_deleted', 'deleted_at']
 
     def get_users_details(self, obj):
-        users = CustomUser.objects.filter(id__in=obj.users)  # Fetch users based on IDs in the `users` array
+        user_ids = obj.users or []
+        users = CustomUser.objects.filter(id__in=user_ids)  # Fetch users based on IDs in the `users` array
         return UserBasicSerializer(users, many=True).data
 

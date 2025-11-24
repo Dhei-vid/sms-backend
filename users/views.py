@@ -19,22 +19,13 @@ from notifications.models import Notification
 from wallets.models import Wallet
 from django.conf import settings
 from api.permissions import HasPermission
+from stakeholders.serializers import AdmissionSerializer, StakeholderBasicSerializer, StakeholderRelationSerializer
+from attachments.serializers import AttachmentBasicSerializer
+from attachments.models import Attachment
 
 bulk_default_password = settings.USER_PASSWORD
+app_env = settings.APP_ENVIRONMENT
 
-
-# Create your views here.
-# class UsersView(APIView):
-#     authentication_classes = [JWTAuthentication]
-#     permission_classes = [IsAuthenticated]
-#
-#     def get(self, request):
-#         users = CustomUser.objects.all()
-#         serializer = CustomUserSerializer(users, many=True)
-#         return ApiResponse.success(
-#             data=serializer.data,
-#             message='Users Retrieved Successfully'
-#         )
 
 class UsersView(ListCreateAPIView):
     authentication_classes = [JWTAuthentication]
@@ -50,8 +41,6 @@ class UsersView(ListCreateAPIView):
         )
 
     def get_queryset(self):
-        # return CustomUser.objects.all()
-        # queryset = CustomUser.objects.all()
         if self.request.user.role in ['admin', 'moderator']:
             queryset = CustomUser.objects.all()
         else:
@@ -62,7 +51,7 @@ class UsersView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -81,33 +70,11 @@ class UsersView(ListCreateAPIView):
             message='Users Retrieved Successfully'
         )
 
-    # def post(self, request):
-    #     try:
-    #         # request.data.creator_id = request.user.id
-    #         # serializer = CustomUserSerializer(data=request.data)
-    #         data = request.data.copy()  # Make a mutable copy of the data
-    #         data['creator_id'] = request.user.id  # Set creator_id from logged-in user
-    #         data['password'] = "12345678"  # Set a default password
-    #         serializer = CustomUserSerializer(data=data)
-    #         if serializer.is_valid():
-    #             serializer.save()
-    #             return ApiResponse.success(
-    #                 data=serializer.data,
-    #                 message='User Created Successfully',
-    #                 http_status=status.HTTP_201_CREATED
-    #             )
-    #         return ApiResponse.error(http_data=serializer.errors)
-    #     except Exception as error:
-    #         return ApiResponse.error(
-    #             error=f'Error creating user: {str(error)}',
-    #             http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
-    #         )
-
     def post(self, request):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -120,7 +87,7 @@ class UsersView(ListCreateAPIView):
             # default_password = bulk_default_password
 
             # Generate random password
-            default_password = Utils.generate_random_password()
+            default_password = data.get('password') or Utils.generate_random_password()
 
             serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
@@ -176,7 +143,7 @@ class UsersView(ListCreateAPIView):
                 )
 
                 # Send welcome email with password
-                Utils.send_password_email(user, default_password)
+                # Utils.send_password_email(user, default_password)
 
                 # Add default password to response
                 response_data = serializer.data
@@ -199,33 +166,6 @@ class UserDetailView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
 
-    # def get(self, request, user_id):
-    #     user = get_object_or_404(CustomUser, id=user_id)
-    #     serializer = CustomUserSerializer(user)
-    #     return Response({
-    #         'status': True,
-    #         'message': 'User Retrieved Successfully',
-    #         'data': serializer.data
-    #     }, status=status.HTTP_200_OK)
-
-    # def get(self, request, user_id):
-    #     try:
-    #         # Validate ULID string format
-    #         print(user_id)
-    #         ulid_obj = ULID.from_str(user_id)
-    #         user = get_object_or_404(CustomUser, id=str(ulid_obj))
-    #         serializer = CustomUserSerializer(user)
-    #         return Response({
-    #             'status': True,
-    #             'message': 'User Retrieved Successfully',
-    #             'data': serializer.data
-    #         }, status=status.HTTP_200_OK)
-    #     except ValueError:
-    #         return Response({
-    #             'status': False,
-    #             'message': 'Invalid ULID format'
-    #         }, status=status.HTTP_400_BAD_REQUEST)
-
     def get(self, request, user_id):
         try:
             ulid_obj = ULID.from_str(user_id.upper())
@@ -234,6 +174,11 @@ class UserDetailView(APIView):
                 return ApiResponse.error(
                     error='User Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
+                )
+            if user.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='User already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
                 )
             serializer = CustomUserSerializer(user)
             return ApiResponse.success(
@@ -261,13 +206,18 @@ class UserDetailView(APIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
                 )
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
+            if user.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='User already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
             data = request.data.copy()  # Make a mutable copy of the data
             school_id = data['school_id'] if 'school_id' in data else None
             serializer = UserBasicSerializer(user, data=data, partial=True)
@@ -302,7 +252,7 @@ class UserDetailView(APIView):
             )
 
     def delete(self, request, user_id):
-        if request.user.role != 'admin':
+        if request.user.role not in ['admin', 'moderator']:
             return ApiResponse.error(
                 error='You do not have permission to delete this resource',
                 http_status=status.HTTP_403_FORBIDDEN
@@ -310,7 +260,15 @@ class UserDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(user_id.upper())
             user = CustomUser.objects.get(id=str(ulid_obj))
-            user.delete()
+            if request.user.role == 'admin':
+                user.delete()
+            else:
+                if user.is_deleted and user:
+                    return ApiResponse.error(
+                        error='User already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                user.soft_delete()
             return ApiResponse.success(
                 message='User Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT
@@ -336,6 +294,7 @@ class BulkUsersAddView(APIView):
         users = data.get('users')
         school_id = data.get('school_id')
         successful_results = []
+        default_password = data.get('password') or bulk_default_password
 
         if not users:
             return ApiResponse.error(
@@ -382,7 +341,7 @@ class BulkUsersAddView(APIView):
                     if serializer.is_valid():
                         saved_result = serializer.save(creator_id=request.user.id)
                         # Set and hash password properly
-                        saved_result.set_password(bulk_default_password)
+                        saved_result.set_password(default_password)
                         if found_school:
                             saved_result.school_id = found_school.id
                         saved_result.save()
@@ -414,15 +373,16 @@ class BulkUsersAddView(APIView):
 
                             # Send notification to user
                             Notification.objects.create(
-                                creator_id=request.user.id,
+                                creator_id=saved_result.id,
+                                updated_by_id=request.user.id,
                                 title='Welcome to the System',
-                                content=f'Your account has been created. Your default password is: {bulk_default_password}',
+                                content=f'Your account has been created. Your default password is: {default_password}',
                                 type='success',
                                 users=[str(saved_result.id)],  # Store user ID as a string
                             )
 
                             # Send welcome email with password
-                            # Utils.send_password_email(user, 'bulk_default_password')
+                            # Utils.send_password_email(user, 'default_password')
                     else:
                         print(f'Create serializer errors: {serializer.errors}')
             except Exception as e:
@@ -434,3 +394,125 @@ class BulkUsersAddView(APIView):
             message='Users recorded successfully',
             http_status=status.HTTP_201_CREATED
         )
+
+
+class AdmissionRegisterView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        data = request.data.copy()
+        data['school_id'] = data.get('school_id') or request.user.school_id
+        default_password = data.get('password') or bulk_default_password
+        found_stakeholder = None
+        state = 'create'
+
+        try:
+            admission_serializer = AdmissionSerializer(data=data)
+            if admission_serializer.is_valid():
+                admission_data = admission_serializer.data
+                admission_number = admission_data['admission_number']
+                admission_data['school_id'] = data['school_id']
+                if admission_number:
+                    found_stakeholder = Stakeholder.objects.filter(admission_number=admission_data['admission_number']).first()
+                if found_stakeholder:
+                    found_user = CustomUser.objects.filter(id=found_stakeholder.user_id).first()
+                    state = 'update'
+                else:
+                    found_user = CustomUser.objects.filter(email=admission_data['email']).first()
+                if app_env == 'development':
+                    print(f'Admission Serializer Passed: {admission_data}')
+                if found_user:
+                    user_serializer = UserBasicSerializer(found_user, data=admission_data, partial=True)
+                else:
+                    user_serializer = UserBasicSerializer(data=admission_data)
+                if user_serializer.is_valid():
+                    if app_env == 'development':
+                        print(f'User Serializer Passed: {admission_data}')
+                    is_valid, result = Utils.verify_ids(request, admission_data, state=state, school_required=True)
+                    if not is_valid:
+                        return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                    user_serializer.save(**result)
+                    if not found_user:
+                        found_user = CustomUser.objects.filter(email=user_serializer.data['email']).first()
+
+                    user_role = admission_data['role']
+                    if user_role in dict(Stakeholder.STAKEHOLDER_TYPES):
+                        admission_data['type'] = user_serializer.data.get('role')
+                        if found_stakeholder:
+                            stakeholder_serializer = StakeholderBasicSerializer(found_stakeholder, data=admission_data, partial=True)
+                        else:
+                            stakeholder_serializer = StakeholderBasicSerializer(data=admission_data)
+                        if stakeholder_serializer.is_valid():
+                            if app_env == 'development':
+                                print(f'Stakeholder Serializer Passed: {admission_data}')
+                            if found_user:
+                                admission_data['user_id'] = found_user.id
+                                found_user.set_password(default_password)
+                                found_wallet = Wallet.objects.filter(user_id=found_user.id).first()
+                                if not found_wallet:
+                                    Wallet.objects.create(
+                                        creator_id=request.user.id,
+                                        user_id=found_user.id,
+                                        currency='NGN',
+                                    )
+                                    # Utils.send_password_email(user=found_user, password=default_password)
+                                title = 'Welcome to the System'
+                                found_notification = Notification.objects.filter(title=title, creator_id=found_user.id).first()
+                                if not found_notification:
+                                    Notification.objects.create(
+                                        creator_id=found_user.id,
+                                        updated_by_id=request.user.id,
+                                        title=title,
+                                        content=f'Your account and a wallet has been created. Your default password is: {default_password}',
+                                        type='success',
+                                        users=[str(found_user.id)],  # Store user ID as a string
+                                    )
+                            is_valid, result = Utils.verify_ids(request, admission_data, state=state, school_required=True)
+                            if not is_valid:
+                                return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                            stakeholder_serializer.save(**result)
+
+                            documents = admission_data.get('documents')
+                            if documents and isinstance(documents, list):
+                                for document in documents:
+                                    found_document = Attachment.objects.filter(user_id=found_user.id, type=document['type']).first()
+                                    if found_document:
+                                        if app_env == 'development':
+                                            print(f'Found Document: {found_document}')
+                                        attachment_serializer = AttachmentBasicSerializer(data=document)
+                                    else:
+                                        attachment_serializer = AttachmentBasicSerializer(found_document, data=document, partial=True)
+                                    if attachment_serializer.is_valid():
+                                        document['user_id'] = found_user.id
+                                        is_valid, result = Utils.verify_ids(request, admission_data, state='create' if found_stakeholder else 'update', school_required=False)
+                                        if not is_valid:
+                                            return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                                        attachment_serializer.save(**result)
+                                    return ApiResponse.error(http_data=attachment_serializer.errors)
+                                found_stakeholder = Stakeholder.objects.filter(user_id=found_user.id).first()
+                                return ApiResponse.success(
+                                    data=StakeholderRelationSerializer(found_stakeholder).data,
+                                    message='Records Updated' if state == 'update' else 'Documents Uploaded and Admitted Successful',
+                                    http_status=status.HTTP_201_CREATED
+                                )
+                            else:
+                                return ApiResponse.success(
+                                    data=admission_data,
+                                    message='Admission Initiated Successful',
+                                    http_status=status.HTTP_201_CREATED
+                                )
+                        return ApiResponse.error(http_data=stakeholder_serializer.errors)
+                    return ApiResponse.success(
+                        data=admission_data,
+                        message='Admission Registration Initiated',
+                        http_status=status.HTTP_201_CREATED
+                    )
+                return ApiResponse.error(http_data=user_serializer.errors)
+            return ApiResponse.error(http_data=admission_serializer.errors)
+        except Exception as error:
+            print(f'Admission Error: {str(error)}')
+            return ApiResponse.error(
+                error=f'Admission Error: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

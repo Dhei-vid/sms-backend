@@ -5,9 +5,9 @@ from .models import Chat, Message
 # Register your models here.
 @admin.register(Chat)
 class ChatAdmin(admin.ModelAdmin):
-    list_display = ('id', 'title', 'creator', 'updated_by', 'created_at', 'updated_at')
+    list_display = ('id', 'title', 'creator', 'updated_by', 'school', 'created_at', 'updated_at')
     list_filter = ('created_at', 'updated_at')
-    search_fields = ('title', 'creator__username', 'participants__username')
+    search_fields = ('title', 'type', 'creator__username', 'participants__username')
     readonly_fields = ('id', 'created_at', 'updated_at')
     filter_horizontal = ('participants',)
 

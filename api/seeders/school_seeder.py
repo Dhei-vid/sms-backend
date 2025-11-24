@@ -188,8 +188,8 @@ class SchoolSeeder(Seeder):
                     parent_stakeholder.children = [student_stakeholder.id]
                     parent_stakeholder.save()
 
-                    # Update student's guardian
-                    student_stakeholder.guardian = parent_stakeholder
+                    # Update student's primary_contact
+                    student_stakeholder.primary_contact = parent_stakeholder
                     student_stakeholder.save()
                 else:
                     stakeholder = Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).first()

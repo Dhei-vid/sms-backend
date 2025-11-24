@@ -5,7 +5,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import NotificationBasicSerializer, NotificationRelationSerializer
 from ulid import ULID
 from .models import Notification
-from api.helpers import ApiResponse, Authorization
+from api.helpers import ApiResponse, Authorization, Utils
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
@@ -25,7 +25,7 @@ class NotificationsView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -48,38 +48,25 @@ class NotificationsView(ListCreateAPIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
                 )
             data = request.data.copy()
             serializer = NotificationBasicSerializer(data=data)
-            school_id = data['school_id'] if 'school_id' in data else None
             if serializer.is_valid():
-                if serializer.is_valid():
-                    if school_id:
-                        found_school = School.objects.filter(id=school_id).first()
-                        if not found_school:
-                            return ApiResponse.error(
-                                error='School does not exist',
-                                http_status=status.HTTP_400_BAD_REQUEST
-                            )
-                        serializer.save(
-                            creator_id=request.user.id,  # Set creator directly here
-                            school_id=school_id
-                        )
-                    else:
-                        serializer.save(
-                            creator_id=request.user.id,  # Set creator directly here
-                        )
-                    response_data = serializer.data
-
-                    return ApiResponse.success(
-                        data=response_data,
-                        message='Notification Created Successfully',
-                        http_status=status.HTTP_201_CREATED
-                    )
+                data['school_id'] = data.get('school_id', request.user.school_id)
+                is_valid, result = Utils.verify_ids(request, data, state='create', school_required=True)
+                if not is_valid:
+                    return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                serializer.save(**result)
+                response_data = serializer.data
+                return ApiResponse.success(
+                    data=response_data,
+                    message='Notification Created Successfully',
+                    http_status=status.HTTP_201_CREATED
+                )
             return ApiResponse.error(http_data=serializer.errors)
         except Exception as error:
             return ApiResponse.error(
@@ -121,7 +108,7 @@ class NotificationDetailView(APIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -129,19 +116,12 @@ class NotificationDetailView(APIView):
             ulid_obj = ULID.from_str(notification_id.upper())
             notification = Notification.objects.get(id=str(ulid_obj))
             data = request.data.copy()
-            school_id = data['school_id'] if 'school_id' in data else None
             serializer = NotificationBasicSerializer(notification, data=data, partial=True)
             if serializer.is_valid():
-                if school_id:
-                    found_school = School.objects.filter(id=school_id).first()
-                    if not found_school:
-                        return ApiResponse.error(
-                            error='School does not exist',
-                            http_status=status.HTTP_400_BAD_REQUEST
-                        )
-                    serializer.save(updated_by_id=request.user.id, school_id=school_id)  # Set updated_by
-                else:
-                    serializer.save(updated_by_id=request.user.id)  # Set updated_by
+                is_valid, result = Utils.verify_ids(request, data, state='update')
+                if not is_valid:
+                    return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                serializer.save(**result)
                 response = serializer.data
                 return ApiResponse.success(
                     data=response,
@@ -160,7 +140,7 @@ class NotificationDetailView(APIView):
             )
 
     def delete(self, request, notification_id):
-        if request.user.role != 'admin':
+        if request.user.role not in ['admin', 'moderator']:
             return ApiResponse.error(
                 error='You do not have permission to delete this resource',
                 http_status=status.HTTP_403_FORBIDDEN
@@ -168,7 +148,15 @@ class NotificationDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(notification_id.upper())
             notification = Notification.objects.get(id=str(ulid_obj))
-            notification.delete()
+            if request.user.role == 'admin':
+                notification.delete()
+            else:
+                if notification.is_deleted:
+                    return ApiResponse.error(
+                        error='Notification already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                notification.soft_delete()
             return ApiResponse.success(
                 message='Notification Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT
