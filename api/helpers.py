@@ -184,6 +184,7 @@ class Utils:
         emergency_contact_id = data.get('emergency_contact_id')
         supervisor_id = data.get('supervisor_id')
         staff_member_id = data.get('staff_member_id')
+        coverage_staff_id = data.get('coverage_staff_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -239,6 +240,12 @@ class Utils:
             if not found_supervisor:
                 return False, 'Supervisor is not a valid stakeholder'
             save_params['supervisor_id'] = supervisor_id
+
+        if coverage_staff_id:
+            found_coverage_staff = Stakeholder.objects.filter(id=coverage_staff_id).first()
+            if not found_coverage_staff:
+                return False, 'Coverage Staff is not a valid stakeholder'
+            save_params['coverage_staff_id'] = coverage_staff_id
 
         if state == 'create':
             save_params['creator_id'] = request.user.id

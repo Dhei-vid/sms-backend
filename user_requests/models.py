@@ -36,10 +36,16 @@ class UserRequest(models.Model):
         Stakeholder, related_name='supervisor_user_requests', on_delete=models.SET_NULL, null=True
     )
 
+    coverage_staff = models.ForeignKey(
+        Stakeholder, related_name='coverage_staff_user_requests', on_delete=models.SET_NULL, null=True
+    )
+
     title = models.CharField(max_length=255)
     type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='others')
     assignment_type = models.CharField(max_length=100, null=True, blank=True)
     duty_role_name = models.CharField(max_length=100, null=True, blank=True)
+    leave_type = models.CharField(max_length=100, null=True, blank=True)
+    coverage_required = models.CharField(max_length=100, null=True, blank=True)
     resource_category = models.CharField(max_length=100, null=True, blank=True)
     item_name_model = models.CharField(max_length=100, null=True, blank=True)
     asset_tag_serial_no = models.CharField(max_length=100, null=True, blank=True)

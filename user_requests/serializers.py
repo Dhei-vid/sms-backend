@@ -15,10 +15,13 @@ class UserRequestBasicSerializer(serializers.ModelSerializer):
             'school_id',
             'supervisor_id',
             'staff_member_id',
+            'coverage_staff_id',
             'title',
             'type',
             'assignment_type',
             'duty_role_name',
+            'coverage_required',
+            'leave_type',
             'resource_category',
             'item_name_model',
             'asset_tag_serial_no',
@@ -41,6 +44,7 @@ class UserRequestRelationSerializer(serializers.ModelSerializer):
     school = SchoolBasicSerializer(read_only=True)
     staff_member = StakeholderRelationSerializer(read_only=True)
     supervisor = StakeholderRelationSerializer(read_only=True)
+    coverage_staff = StakeholderRelationSerializer(read_only=True)
 
     class Meta:
         model = UserRequest
@@ -51,10 +55,13 @@ class UserRequestRelationSerializer(serializers.ModelSerializer):
             'school_id',
             'supervisor_id',
             'staff_member_id',
+            'coverage_staff_id',
             'title',
             'type',
             'assignment_type',
             'duty_role_name',
+            'coverage_required',
+            'leave_type',
             'resource_category',
             'item_name_model',
             'asset_tag_serial_no',
@@ -71,6 +78,7 @@ class UserRequestRelationSerializer(serializers.ModelSerializer):
             'school',
             'supervisor',
             'staff_member',
+            'coverage_staff',
             'created_at',
             'updated_at',
             'deleted_at',
