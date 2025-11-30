@@ -11,6 +11,7 @@ class AttachmentBasicSerializer(serializers.ModelSerializer):
             'creator_id',
             'updated_by_id',
             'user_id',
+            'leave_request_id',
             'name',
             'type',
             'file',
@@ -31,6 +32,7 @@ class AttachmentRelationSerializer(serializers.ModelSerializer):
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
     user = UserBasicSerializer(read_only=True)
+    leave_request = UserBasicSerializer(read_only=True)
 
     class Meta:
         model = Attachment
@@ -39,6 +41,7 @@ class AttachmentRelationSerializer(serializers.ModelSerializer):
             'creator_id',
             'updated_by_id',
             'user_id',
+            'leave_request_id',
             'file',
             'name',
             'type',
@@ -47,6 +50,7 @@ class AttachmentRelationSerializer(serializers.ModelSerializer):
             'creator',
             'updated_by',
             'user',
+            'leave_request',
             'created_at',
             'updated_at',
             'deleted_at',

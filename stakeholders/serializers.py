@@ -14,6 +14,8 @@ from api.helpers import Utils
 from django.core.exceptions import ValidationError
 from schools.models import School
 from users.models import CustomUser
+from notifications.serializers import NotificationRelationSerializer
+from notifications.models import Notification
 
 
 def validate_school(value):
@@ -122,6 +124,7 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     attachments = serializers.SerializerMethodField()
     notes = serializers.SerializerMethodField()
     stage_text = SerializerMethodField()
+    notifications = serializers.SerializerMethodField()
 
     def get_children_details(self, obj):
         if not obj.children:
@@ -170,6 +173,7 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'occupation',
             'stage',
             'stage_text',
+            'notifications',
             'performance_highlights',
             'common_exam_score',
             'last_grade_completed',
@@ -241,6 +245,10 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     def get_notes(self, obj):
         notes = Note.objects.filter(user_id=obj.user_id)
         return NoteRelationSerializer(notes, many=True).data
+
+    def get_notifications(self, obj):
+        notifications = Notification.objects.filter(user_id=obj.user_id)
+        return NotificationRelationSerializer(notifications, many=True).data
 
     def get_stage_text(self, obj):
         text = Utils.get_stakeholder_stage(obj.stage)

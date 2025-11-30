@@ -45,6 +45,14 @@ class Attachment(models.Model):
         related_name='user_attachments'
     )
 
+    leave_request = models.ForeignKey(
+        'user_requests.UserRequest',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='leave_requests_attachments'
+    )
+
     name = models.CharField(max_length=255, null=True, blank=True)
     type = models.CharField(max_length=100, choices=TYPE_CHOICES, default="others")
     file = models.FileField(upload_to='attachments/')

@@ -175,6 +175,7 @@ class Utils:
         from schools.models import School
         from stakeholders.models import Stakeholder
         from users.models import CustomUser
+        from user_requests.models import LeavePolicy, UserRequest
 
         school_id = data.get('school_id', request.user.school_id)
         driver_id = data.get('driver_id')
@@ -185,6 +186,8 @@ class Utils:
         supervisor_id = data.get('supervisor_id')
         staff_member_id = data.get('staff_member_id')
         coverage_staff_id = data.get('coverage_staff_id')
+        leave_policy_id = data.get('leave_policy_id')
+        leave_request_id = data.get('leave_request_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -246,6 +249,18 @@ class Utils:
             if not found_coverage_staff:
                 return False, 'Coverage Staff is not a valid stakeholder'
             save_params['coverage_staff_id'] = coverage_staff_id
+
+        if leave_policy_id:
+            found_leave_policy = LeavePolicy.objects.filter(id=leave_policy_id).first()
+            if not found_leave_policy:
+                return False, 'Leave policy is not a valid policy'
+            save_params['leave_policy_id'] = leave_policy_id
+
+        if leave_request_id:
+            found_leave_request = UserRequest.objects.filter(id=leave_request_id).first()
+            if not found_leave_request:
+                return False, 'Request is not a valid user request'
+            save_params['leave_request_id'] = leave_request_id
 
         if state == 'create':
             save_params['creator_id'] = request.user.id
