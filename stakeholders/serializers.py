@@ -16,6 +16,7 @@ from schools.models import School
 from users.models import CustomUser
 from notifications.serializers import NotificationRelationSerializer
 from notifications.models import Notification
+from django.utils import timezone
 
 
 def validate_school(value):
@@ -24,6 +25,14 @@ def validate_school(value):
     found_school = School.objects.filter(id=value).exists()
     if not found_school:
         raise ValidationError('School with ID does not exist')
+
+
+def validate_stakeholder(value):
+    if not value:
+        raise ValidationError('Stakeholder ID is required')
+    found_stakeholder = Stakeholder.objects.filter(id=value).exists()
+    if not found_stakeholder:
+        raise ValidationError('Stakeholder with ID does not exist')
 
 
 def validate_stage(value):
@@ -86,6 +95,8 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'age',
             'performance',
             'bank',
+            'teaching_duty',
+            'non_teaching_duty',
             'children',
             'relationship_to_student',
             'occupation',
@@ -167,6 +178,8 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'age',
             'performance',
             'bank',
+            'teaching_duty',
+            'non_teaching_duty',
             'children',
             'children_details',
             'relationship_to_student',
@@ -292,3 +305,22 @@ class AdmissionSerializer(serializers.Serializer):
     annual_leave_entitlement = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     school_email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)
     permissions = serializers.ListField(required=False, allow_null=True, validators=[validate_permissions])
+
+
+class TeachingDutySerializer(serializers.Serializer):
+    stakeholder_id = serializers.CharField(required=True, validators=[validate_stakeholder])
+    class_grade = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    subject = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    date = serializers.DateField(default=timezone.now().strftime('%Y-%m-%d'))
+    period = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    classroom = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    created_at = serializers.DateTimeField(default=timezone.now())
+
+
+class NonTeachingDutySerializer(serializers.Serializer):
+    stakeholder_id = serializers.CharField(required=True, validators=[validate_stakeholder])
+    date = serializers.DateField(default=timezone.now().strftime('%Y-%m-%d'))
+    duty_type = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    start_time = serializers.TimeField(required=False, allow_null=True)
+    end_time = serializers.TimeField(required=False, allow_null=True)
+    created_at = serializers.DateTimeField(default=timezone.now())

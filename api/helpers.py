@@ -188,6 +188,9 @@ class Utils:
         coverage_staff_id = data.get('coverage_staff_id')
         leave_policy_id = data.get('leave_policy_id')
         leave_request_id = data.get('leave_request_id')
+        invigilator_id = data.get('invigilator_id')
+        teacher_id = data.get('teacher_id')
+        stakeholder_id = data.get('stakeholder_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -249,6 +252,24 @@ class Utils:
             if not found_coverage_staff:
                 return False, 'Coverage Staff is not a valid stakeholder'
             save_params['coverage_staff_id'] = coverage_staff_id
+
+        if teacher_id:
+            found_teacher = Stakeholder.objects.filter(id=teacher_id).first()
+            if not found_teacher:
+                return False, 'Teacher is not a valid stakeholder'
+            save_params['teacher_id'] = teacher_id
+
+        if stakeholder_id:
+            found_stakeholder = Stakeholder.objects.filter(id=stakeholder_id).first()
+            if not found_stakeholder:
+                return False, 'Stakeholder is not valid'
+            save_params['stakeholder_id'] = stakeholder_id
+
+        if invigilator_id:
+            found_invigilator = Stakeholder.objects.filter(id=invigilator_id).first()
+            if not found_invigilator:
+                return False, 'Invigilator is not a valid stakeholder'
+            save_params['invigilator_id'] = invigilator_id
 
         if leave_policy_id:
             found_leave_policy = LeavePolicy.objects.filter(id=leave_policy_id).first()
