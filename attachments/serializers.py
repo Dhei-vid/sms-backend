@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Attachment
 from users.serializers import UserBasicSerializer
+from user_requests.models import UserRequest
 
 
 class AttachmentBasicSerializer(serializers.ModelSerializer):
@@ -32,7 +33,7 @@ class AttachmentRelationSerializer(serializers.ModelSerializer):
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
     user = UserBasicSerializer(read_only=True)
-    leave_request = UserBasicSerializer(read_only=True)
+    leave_request = serializers.SerializerMethodField()
 
     class Meta:
         model = Attachment
@@ -56,3 +57,9 @@ class AttachmentRelationSerializer(serializers.ModelSerializer):
             'deleted_at',
         ]
         read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'creator_id', 'updated_by_id', 'created_at', 'updated_at',  'is_deleted', 'deleted_at']
+
+    def get_leave_request(self, obj):
+        from user_requests.serializers import UserRequestBasicSerializer
+
+        leave_request = UserRequest.objects.get(id=obj.leave_request_id)
+        return UserRequestBasicSerializer(leave_request).data

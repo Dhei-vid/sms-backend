@@ -124,7 +124,7 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     attachments = serializers.SerializerMethodField()
     notes = serializers.SerializerMethodField()
     stage_text = SerializerMethodField()
-    notifications = serializers.SerializerMethodField()
+    notifications = SerializerMethodField()
 
     def get_children_details(self, obj):
         if not obj.children:
@@ -247,11 +247,12 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
         return NoteRelationSerializer(notes, many=True).data
 
     def get_notifications(self, obj):
-        notifications = Notification.objects.filter(user_id=obj.user_id)
+        notifications = Notification.objects.filter(creator_id=obj.user_id)
         return NotificationRelationSerializer(notifications, many=True).data
 
     def get_stage_text(self, obj):
         text = Utils.get_stakeholder_stage(obj.stage)
+        return text
 
     def get_primary_contact(self, obj):
         if not obj.primary_contact:

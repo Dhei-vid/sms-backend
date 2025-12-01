@@ -266,7 +266,7 @@ class LeavePolicyDetailView(APIView):
     def get(self, request, leave_policy_id):
         try:
             ulid_obj = ULID.from_str(leave_policy_id.upper())
-            leave_policy = UserRequest.objects.get(id=str(ulid_obj))
+            leave_policy = LeavePolicy.objects.get(id=str(ulid_obj))
             if not leave_policy:
                 return ApiResponse.error(
                     error='Leave Policy Not Found',

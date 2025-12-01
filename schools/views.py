@@ -135,7 +135,15 @@ class SchoolDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(school_id.upper())
             school = School.objects.get(id=str(ulid_obj))
-            school.delete()
+            if request.user.role == 'admin':
+                school.delete()
+            else:
+                if school.is_deleted:
+                    return ApiResponse.error(
+                        error='School already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                school.soft_delete()
             return ApiResponse.success(
                 message='School Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT
