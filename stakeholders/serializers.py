@@ -136,6 +136,8 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     notes = serializers.SerializerMethodField()
     stage_text = SerializerMethodField()
     notifications = SerializerMethodField()
+    teaching_duty_details = SerializerMethodField()
+    non_teaching_duty_details = SerializerMethodField()
 
     def get_children_details(self, obj):
         if not obj.children:
@@ -180,6 +182,8 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'bank',
             'teaching_duty',
             'non_teaching_duty',
+            'teaching_duty_details',
+            'non_teaching_duty_details',
             'children',
             'children_details',
             'relationship_to_student',
@@ -276,6 +280,41 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
         if not obj.emergency_contact:
             return None
         return StakeholderRelationSerializer(obj.emergency_contact, context=self.context).data
+
+    def get_teaching_duty_details(self, obj):
+        if not obj.teaching_duty:
+            return None  # Return None if teaching duty is not set
+        try:
+            creator = CustomUser.objects.get(id=obj.teaching_duty.get('creator_id'))
+            return  {
+                    'creator_id': obj.teaching_duty.get('creator_id'),
+                    'class_grade': obj.teaching_duty.get('class_grade'),
+                    'subject':obj.teaching_duty.get('subject'),
+                    'day': obj.teaching_duty.get('day'),
+                    'period': obj.teaching_duty.get('period'),
+                    'classroom': obj.teaching_duty.get('classroom'),
+                    'created_at': obj.teaching_duty.get('created_at'),
+                    'creator': CustomUserSerializer(creator).data if 'creator_id' in obj.teaching_duty else None
+                }
+        except ObjectDoesNotExist:
+            return None
+
+    def get_non_teaching_duty_details(self, obj):
+        if not obj.non_teaching_duty:
+            return None  # Return None if teaching duty is not set
+        try:
+            creator = CustomUser.objects.get(id=obj.non_teaching_duty.get('creator_id'))
+            return  {
+                    'creator_id': obj.non_teaching_duty.get('creator_id'),
+                    'duty_type': obj.non_teaching_duty.get('duty_type'),
+                    'date': obj.non_teaching_duty.get('date'),
+                    'start_time': obj.non_teaching_duty.get('start_time'),
+                    'end_time': obj.non_teaching_duty.get('end_time'),
+                    'created_at': obj.non_teaching_duty.get('created_at'),
+                    'creator': CustomUserSerializer(creator).data if 'creator_id' in obj.non_teaching_duty else None
+                }
+        except ObjectDoesNotExist:
+            return None
 
 
 class AdmissionSerializer(serializers.Serializer):
