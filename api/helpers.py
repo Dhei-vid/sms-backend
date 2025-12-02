@@ -145,7 +145,8 @@ class Utils:
         #     [user.email],
         #     fail_silently=False,
         # )
-        subject = 'Password Reset' if is_reset else 'Welcome to BenionML'
+        app_name = settings.APP_NAME
+        subject = 'Password Reset' if is_reset else f'Welcome to {app_name}'
         template_name = 'emails/password_reset.html' if is_reset else 'emails/welcome_password.html'
 
         # Render HTML email
@@ -154,7 +155,7 @@ class Utils:
             {
                 'year': datetime.now().year,
                 'user': user,
-                'app_name': os.getenv('APP_NAME'),
+                'app_name': app_name,
                 'temporary_password': password,
             }
         )

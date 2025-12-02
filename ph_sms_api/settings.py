@@ -261,6 +261,7 @@ FLUTTERWAVE_BASE_URL = os.getenv('FLUTTERWAVE_BASE_URL')
 FLUTTERWAVE_SECRET_KEY = os.getenv('SECRET_FLUTTERWAVE_KEY')
 
 FRONTEND_URL = os.getenv('FRONTEND_URL')
+APP_NAME = os.getenv('APP_NAME', 'The Penetralia Hub SMS Software')
 APP_URL = os.getenv('APP_URL')
 
 ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD')
