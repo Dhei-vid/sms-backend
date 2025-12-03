@@ -5,59 +5,16 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import CbtExamBasicSerializer, CbtExamRelationSerializer, CbtResultBasicSerializer, CbtResultRelationSerializer
 from ulid import ULID
 from .models import CbtResult, CbtExam
-from api.helpers import ApiResponse, Authorization
+from api.helpers import ApiResponse, Authorization, Utils
 from django.core.exceptions import ObjectDoesNotExist
 from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
-from stakeholders.models import Stakeholder
-from users.models import CustomUser
 from notifications.models import Notification
 from django.conf import settings
 
 app_env = settings.APP_ENVIRONMENT
-
-
-def verify_ids(request, data, state='update'):
-    school_id = data.get('school_id')
-    user_id = data.get('user_id')
-    exam_id = data.get('exam_id')
-    stakeholder_id = data.get('stakeholder_id')
-
-    save_params = {}
-
-    if school_id:
-        found_school = School.objects.filter(id=school_id).first()
-        if not found_school:
-            return False, 'School does not exist'
-        save_params['school_id'] = school_id
-
-    if stakeholder_id:
-        found_stakeholder = Stakeholder.objects.filter(id=stakeholder_id).first()
-        if not found_stakeholder:
-            return False, 'Stakeholder does not exist'
-        save_params['stakeholder_id'] = stakeholder_id
-
-    if user_id:
-        found_user = CustomUser.objects.filter(id=user_id).first()
-        if found_user:
-            save_params['user_id'] = user_id
-        else:
-            save_params['user_id'] = request.user.id
-
-    if exam_id:
-        found_exam = CbtExam.objects.filter(id=exam_id).first()
-        if not found_exam:
-            return False, 'Cbt Exam does not exist'
-        save_params['exam_id'] = exam_id
-
-    if state == 'create':
-        save_params['creator_id'] = request.user.id
-    else:
-        save_params['updated_by_id'] = request.user.id
-
-    return True, save_params
 
 
 # Create your views here.
@@ -79,7 +36,7 @@ class CbtExamsView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -102,7 +59,7 @@ class CbtExamsView(ListCreateAPIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -110,7 +67,7 @@ class CbtExamsView(ListCreateAPIView):
             data = request.data.copy()
             serializer = CbtExamBasicSerializer(data=data)
             if serializer.is_valid():
-                is_valid, result = verify_ids(request, data, state='create')
+                is_valid, result = Utils.verify_ids(request, data, state='create', school_required=True)
                 if not is_valid:
                     if app_env == 'development':
                         print(f"Error creating cbt exam: {result}")
@@ -172,7 +129,7 @@ class CbtExamDetailView(APIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -182,7 +139,7 @@ class CbtExamDetailView(APIView):
             data = request.data.copy()
             serializer = CbtExamBasicSerializer(cbt_exam, data=data, partial=True)
             if serializer.is_valid():
-                is_valid, result = verify_ids(request, data)
+                is_valid, result = Utils.verify_ids(request, data)
                 if not is_valid:
                     if app_env == 'development':
                         print(f"Error updating cbt exam: {result}")
@@ -210,7 +167,14 @@ class CbtExamDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(cbt_exam_id.upper())
             cbt_exam = CbtExam.objects.get(id=str(ulid_obj))
-            cbt_exam.delete()
+            if request.user.role == 'admin':
+                cbt_exam.delete()
+            else:
+                if cbt_exam.is_deleted:
+                    return ApiResponse.error(
+                        error='Cbt Exam already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
             return ApiResponse.success(
                 message='Cbt Exam Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT
@@ -248,7 +212,7 @@ class CbtResultsView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -271,7 +235,7 @@ class CbtResultsView(ListCreateAPIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -287,7 +251,7 @@ class CbtResultsView(ListCreateAPIView):
                     http_status=status.HTTP_400_BAD_REQUEST
                 )
             if serializer.is_valid():
-                is_valid, result = verify_ids(request, data, state='create')
+                is_valid, result = Utils.verify_ids(request, data, state='create', school_required=True)
                 if not is_valid:
                     if app_env == 'development':
                         print(f"Error creating cbt result: {result}")
@@ -360,7 +324,7 @@ class CbtResultDetailView(APIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -370,7 +334,7 @@ class CbtResultDetailView(APIView):
             data = request.data.copy()
             serializer = CbtResultBasicSerializer(cbt_result, data=data, partial=True)
             if serializer.is_valid():
-                is_valid, result = verify_ids(request, data)
+                is_valid, result = Utils.verify_ids(request, data)
                 if not is_valid:
                     if app_env == 'development':
                         print(f"Error updating cbt result: {result}")
@@ -403,7 +367,14 @@ class CbtResultDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(cbt_result_id.upper())
             cbt_result = CbtResult.objects.get(id=str(ulid_obj))
-            cbt_result.delete()
+            if request.user.role == 'admin':
+                cbt_result.delete()
+            else:
+                if cbt_result.is_deleted:
+                    return ApiResponse.error(
+                        error='Cbt Result already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
             return ApiResponse.success(
                 message='Cbt Result Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

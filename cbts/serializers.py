@@ -4,7 +4,10 @@ from schools.serializers import SchoolBasicSerializer
 from users.serializers import UserBasicSerializer
 from stakeholders.serializers import StakeholderBasicSerializer
 from rest_framework.fields import SerializerMethodField
-from django.core.exceptions import ObjectDoesNotExist
+from stakeholders.models import Stakeholder
+from stakeholders.serializers import StakeholderRelationSerializer
+from subjects.models import Subject
+from subjects.serializers import SubjectRelationSerializer
 
 
 class CbtExamBasicSerializer(serializers.ModelSerializer):
@@ -23,6 +26,23 @@ class CbtExamBasicSerializer(serializers.ModelSerializer):
             'duration',
             'total_questions',
             'completed',
+            'assessment_name',
+            'assessment_type',
+            'applicable_grades',
+            'applicable_subjects',
+            'applicable_subjects_ids',
+            'total_marks_available',
+            'type',
+            'schedule_date',
+            'schedule_time',
+            'location_venue',
+            'assigned_invigilators_ids',
+            'paper_submission_date',
+            'paper_submission_time',
+            'score_submission_date',
+            'score_submission_time',
+            'final_grade',
+            'scale_type',
             'status',
             'created_at',
             'updated_at'
@@ -35,6 +55,8 @@ class CbtExamRelationSerializer(serializers.ModelSerializer):
     updated_by = UserBasicSerializer(read_only=True)
     user = UserBasicSerializer(read_only=True)
     school = SchoolBasicSerializer(read_only=True)
+    assigned_invigilators_details = serializers.SerializerMethodField()
+    applicable_subjects_details = SerializerMethodField()
 
     class Meta:
         model = CbtExam
@@ -51,15 +73,44 @@ class CbtExamRelationSerializer(serializers.ModelSerializer):
             'duration',
             'total_questions',
             'completed',
+            'assessment_name',
+            'assessment_type',
+            'applicable_grades',
+            'applicable_subjects',
+            'applicable_subjects_ids',
+            'total_marks_available',
+            'type',
+            'schedule_date',
+            'schedule_time',
+            'location_venue',
+            'assigned_invigilators_ids',
+            'paper_submission_date',
+            'paper_submission_time',
+            'score_submission_date',
+            'score_submission_time',
+            'final_grade',
+            'scale_type',
             'status',
             'creator',
             'updated_by',
             'user',
             'school',
+            'assigned_invigilators_details',
+            'applicable_subjects_details',
             'created_at',
             'updated_at'
         ]
         read_only_fields = ['id', 'creator', 'updated_by', 'created_at', 'updated_at', 'user', 'school']
+
+    def get_assigned_invigilators_details(self, obj):
+        invigilator_ids = obj.assigned_invigilators_ids or []
+        invigilators = Stakeholder.objects.filter(id__in=invigilator_ids)
+        return StakeholderRelationSerializer(invigilators, many=True).data
+
+    def get_applicable_subjects_details(self, obj):
+        subject_ids = obj.applicable_subjects_ids or []
+        subjects = Subject.objects.filter(id__in=subject_ids)
+        return SubjectRelationSerializer(subjects, many=True).data
 
 
 class CbtResultBasicSerializer(serializers.ModelSerializer):
