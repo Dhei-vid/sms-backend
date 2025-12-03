@@ -192,6 +192,7 @@ class Utils:
         invigilator_id = data.get('invigilator_id')
         teacher_id = data.get('teacher_id')
         stakeholder_id = data.get('stakeholder_id')
+        head_of_department_id = data.get('head_of_department_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -223,6 +224,12 @@ class Utils:
             if found_guardian.type != 'parent':
                 return False, 'Guardian must be a parent type stakeholder'
             save_params['guardian_id'] = guardian_id
+
+        if head_of_department_id:
+            found_head_of_department = Stakeholder.objects.filter(id=head_of_department_id).first()
+            if not found_head_of_department:
+                return False, 'Head of department does not exist'
+            save_params['head_of_department_id'] = head_of_department_id
 
         if emergency_contact_id:
             found_emergency_contact = Stakeholder.objects.filter(id=emergency_contact_id).first()

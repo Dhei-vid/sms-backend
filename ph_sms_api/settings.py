@@ -94,6 +94,7 @@ INSTALLED_APPS = [
     'notes',
     'attachments',
     'user_requests',
+    'subjects',
 ]
 
 MIDDLEWARE = [

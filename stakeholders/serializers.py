@@ -51,10 +51,10 @@ def validate_documents(value):
             for key in required_keys:
                 if key not in document:
                     raise ValidationError(f'Missing required key in document: {key} in index: {index}')
-                # max_size = 5 * 1024 * 1024  # 5 MB
-                # file = document.get('file')
-                # if file.size > max_size:
-                #     raise serializers.ValidationError("File size must not exceed 5 MB.")
+                max_size = 5 * 1024 * 1024  # 5 MB
+                file = document.get('file')
+                if file.size > max_size:
+                    raise serializers.ValidationError("File size must not exceed 5 MB.")
 
 
 def validate_permissions(value):
