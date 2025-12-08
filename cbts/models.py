@@ -21,6 +21,15 @@ def validate_array_objects(value):
             raise ValidationError('Each item must be a dictionary.')
 
 
+def validate_array_strings(value):
+    if not isinstance(value, list):
+        raise ValidationError('Items must be a list of strings.')
+
+    for item in value:
+        if not isinstance(item, str):
+            raise ValidationError('Each item must be a string.')
+
+
 def validate_applicable_subjects_ids(value):
     if not isinstance(value, list):
         raise ValidationError('Subjects must be a list')
@@ -52,10 +61,59 @@ def validate_assigned_invigilators_ids(value):
 
 
 # Create your models here.
+class CbtQuestion(models.Model):
+    id = ULIDField(primary_key=True, editable=False)
+    creator = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, related_name='created_cbt_questions')
+    updated_by = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, related_name='updated_cbt_questions')
+    school = models.ForeignKey(School, related_name='school_cbt_questions', on_delete=models.SET_NULL, null=True)
+    question = models.TextField(max_length=65535)
+    answer_options = models.JSONField(default=list, validators=[validate_array_strings])
+    explanation = models.TextField(max_length=65535, null=True, blank=True)
+    subject = models.CharField(max_length=255)
+    correct_answer = models.PositiveIntegerField()
+    topic_covered = models.PositiveIntegerField(null=True, blank=True)
+    image = models.URLField(null=True, blank=True)
+    question_type_covered = models.PositiveIntegerField(null=True, blank=True)
+    type = models.CharField(max_length=255, null=True, blank=True)
+    category = models.CharField(max_length=255, null=True, blank=True)
+    tag = models.CharField(max_length=255, null=True, blank=True)
+    instruction = models.CharField(max_length=255, null=True, blank=True)
+    term = models.CharField(max_length=255, null=True, blank=True)
+    status = models.CharField(max_length=255, null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.deleted_at = datetime.datetime.now()
+        self.save(update_fields=["is_deleted", "deleted_at"])
+
+
+def validate_question_list(value):
+    if not isinstance(value, list):
+        raise ValidationError('Questions must be a list')
+
+    with transaction.atomic():
+        for question_id in value:
+            if not isinstance(question_id, str):
+                raise ValidationError('Each question id must be a string')
+
+            try:
+                CbtQuestion.objects.select_for_update().get(id=question_id)
+            except ObjectDoesNotExist:
+                raise ValidationError(f'Invalid question id: {question_id}')
+
+
 class CbtExam(models.Model):
     TYPE_CHOICES = [
         ('general', 'general'),
         ('personal', 'Personal'),
+        ('practice', 'Practice'),
+        ('test', 'Test'),
+        ('final', 'Final'),
         ('others', 'Others'),
     ]
 
@@ -69,6 +127,7 @@ class CbtExam(models.Model):
     title = models.CharField(max_length=255)
     category = models.CharField(max_length=255)
     subject = models.CharField(max_length=255)
+    question_ids = models.JSONField(default=list, blank=True, null=True, validators=[validate_question_list])
     questions = models.JSONField(null=True, blank=True, validators=[validate_array_objects])
     duration = models.PositiveIntegerField(null=True, blank=True)
     total_questions = models.PositiveIntegerField(null=True, blank=True)
@@ -90,6 +149,11 @@ class CbtExam(models.Model):
     score_submission_time = models.TimeField(null=True, blank=True)
     final_grade = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(100)])
     scale_type = models.CharField(max_length=225, null=True, blank=True)
+    question_shuffle = models.BooleanField(default=False)
+    answer_shuffle = models.BooleanField(default=False)
+    partial_credit = models.BooleanField(default=False)
+    max_attempt = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)])
+    display_result = models.CharField(max_length=100, null=True, blank=True)
     status = models.CharField(max_length=225, null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
 
@@ -118,6 +182,14 @@ class CbtResult(models.Model):
     completed_at = models.DateTimeField(null=True, blank=True, default=timezone.now)
     term = models.CharField(max_length=255, null=True, blank=True)
     status = models.CharField(max_length=255, null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.deleted_at = datetime.datetime.now()
+        self.save(update_fields=["is_deleted", "deleted_at"])
 
