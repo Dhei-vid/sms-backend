@@ -22,12 +22,6 @@ class AttachmentBasicSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ('created_at', 'updated_at')
 
-    def validate_file(self, value):
-        max_size = 5 * 1024 * 1024  # 5 MB
-        if value.size > max_size:
-            raise serializers.ValidationError("File size must not exceed 5 MB.")
-        return value
-
 
 class AttachmentRelationSerializer(serializers.ModelSerializer):
     creator = UserBasicSerializer(read_only=True)

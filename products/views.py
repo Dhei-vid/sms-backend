@@ -129,7 +129,10 @@ class ProductDetailView(APIView):
             data = request.data.copy()
             serializer = ProductBasicSerializer(product, data=data, partial=True)
             if serializer.is_valid():
-                serializer.save(updated_by_id=request.user.id)
+                is_valid, result = Utils.verify_ids(request, data, state='update')
+                if not is_valid:
+                    return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
+                serializer.save(**result)
                 return ApiResponse.success(
                     data=serializer.data,
                     message='Product Updated Successfully'

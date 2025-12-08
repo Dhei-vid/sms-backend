@@ -299,6 +299,10 @@ class Utils:
         return True, save_params
 
     @staticmethod
+    def generate_reference(text_prefix='REF'):
+        return f"{text_prefix.upper()}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+
+    @staticmethod
     def get_stakeholder_stage(value):
         stage = 'Inquires/Interest'
 
