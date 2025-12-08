@@ -8,7 +8,7 @@ urlpatterns = [
     path('auth/google', GoogleView.as_view(), name='google'),
     path('users', include('users.urls')),
     path('chats', include('chats.urls')),
-    path('products', include('products.urls')),
+    path('canteens', include('products.urls')),
     path('schools', include('schools.urls')),
     path('stakeholders', include('stakeholders.urls')),
     path('notifications', include('notifications.urls')),
