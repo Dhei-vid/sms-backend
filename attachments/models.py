@@ -5,6 +5,13 @@ from django.core.exceptions import ValidationError
 from api.helpers import ULIDField
 
 
+def validate_file(value):
+    max_size = 5 * 1024 * 1024  # 5 MB
+    if value.size > max_size:
+        raise ValidationError("File size must not exceed 5 MB.")
+    return value
+
+
 # Create your models here.
 class Attachment(models.Model):
     TYPE_CHOICES = [
@@ -45,9 +52,17 @@ class Attachment(models.Model):
         related_name='user_attachments'
     )
 
+    leave_request = models.ForeignKey(
+        'user_requests.UserRequest',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='leave_requests_attachments'
+    )
+
     name = models.CharField(max_length=255, null=True, blank=True)
     type = models.CharField(max_length=100, choices=TYPE_CHOICES, default="others")
-    file = models.FileField(upload_to='attachments/')
+    file = models.FileField(upload_to='attachments/', validators=[validate_file])
     status = models.CharField(max_length=20, null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
 

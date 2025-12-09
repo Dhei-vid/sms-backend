@@ -38,6 +38,8 @@ class ChatView(ListCreateAPIView):
     def list(self, request, *args, **kwargs):
         try:
             queryset = self.get_queryset().filter(is_deleted=False)
+            if request.user.role == 'admin':
+                queryset = self.get_queryset()
 
             if '_all' in request.query_params:
                 serializer = self.get_serializer(queryset, many=True)
@@ -85,7 +87,8 @@ class ChatPostView(AsyncAPIView):
             user_role = 'user'
             ai_user = None
             chat_type = data.get('type', None)
-            timezone_string = f'{timezone.now().strftime('%Y-%m-%d')}-{timezone.now().strftime('%H:%M:%S')}'
+            now = timezone.now()
+            timezone_string = f"{now.strftime('%Y-%m-%d')}-{now.strftime('%H:%M:%S')}"
             ai_response = {}
             found_school = None
 
@@ -149,7 +152,7 @@ class ChatPostView(AsyncAPIView):
                             chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id)
                         else:
                             found_chat = await sync_to_async(lambda: Chat.objects.filter(school_id=found_school.id if found_school else None, type=chat_type).order_by("created_at").first())()
-                            if chat_type == 'general' or chat_type == 'staff' and found_chat:
+                            if chat_type in ['general', 'staff'] and found_chat:
                                 chat = found_chat
                             else:
                                 chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id, school_id=found_school.id if found_school else None, type=chat_type)

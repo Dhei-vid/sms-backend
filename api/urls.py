@@ -2,13 +2,14 @@ from django.urls import path, include
 from .views import LoginView, LogoutView, ChangePasswordView, ForgotPasswordView, GoogleView
 from chats.views import EmbeddingView
 from contact_us.views import RequestDemoView
+from .views import (FileUploadView, FolderUploadView, FileDeleteView, PresignedUrlView)
 
 urlpatterns = [
     path('auth/login', LoginView.as_view(), name='login'),
     path('auth/google', GoogleView.as_view(), name='google'),
     path('users', include('users.urls')),
     path('chats', include('chats.urls')),
-    path('products', include('products.urls')),
+    path('canteens', include('products.urls')),
     path('schools', include('schools.urls')),
     path('stakeholders', include('stakeholders.urls')),
     path('notifications', include('notifications.urls')),
@@ -25,9 +26,14 @@ urlpatterns = [
     path('notes', include('notes.urls')),
     path('attachments', include('attachments.urls')),
     path('user-requests', include('user_requests.urls')),
+    path('subjects', include('subjects.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
     path('request-demo', RequestDemoView.as_view(), name='request-demo'),
     path('auth/forgot-password', ForgotPasswordView.as_view(), name='forgot-password'),
-    path('embeddings', EmbeddingView.as_view(), name='users-embeddings')
+    path('embeddings', EmbeddingView.as_view(), name='users-embeddings'),
+    path("upload/file/", FileUploadView.as_view(), name="upload-file"),
+    path("upload/folder/", FolderUploadView.as_view(), name="upload-folder"),
+    path("upload/presigned/", PresignedUrlView.as_view(), name="presigned-upload"),
+    path("upload/delete/", FileDeleteView.as_view(), name="delete-file"),
 ]

@@ -5,6 +5,7 @@ from users.models import CustomUser
 import datetime
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from stakeholders.models import Stakeholder
 
 
 def validate_specifics(value):
@@ -43,6 +44,10 @@ class Schedule(models.Model):
     )
     updated_by = models.ForeignKey(
         CustomUser, related_name='updated_schedules', on_delete=models.SET_NULL, null=True
+    )
+
+    invigilator = models.ForeignKey(
+        Stakeholder, related_name='invigilator_schedules', on_delete=models.SET_NULL, null=True
     )
 
     title = models.CharField(max_length=255)

@@ -28,64 +28,64 @@ def validate_services(value):
 def validate_contracts(value):
     if not isinstance(value, list):
         raise ValidationError('Contracts must be a list')
-    # required_keys = ['id', 'title', 'value', 'start_date', 'end_date', 'status']
-    # valid_statuses = ['active', 'completed', 'terminated']
+    required_keys = ['id', 'title', 'value', 'start_date', 'end_date', 'status']
+    valid_statuses = ['active', 'completed', 'terminated']
 
     for contract in value:
         if not isinstance(contract, dict):
             raise ValidationError('Each contract must be a dictionary')
-        # for key in required_keys:
-        #     if key not in contract:
-        #         raise ValidationError(f'Missing required key in contract: {key}')
-        # if contract['status'] not in valid_statuses:
-        #     raise ValidationError(f'Invalid contract status. Must be one of: {", ".join(valid_statuses)}')
+        for key in required_keys:
+            if key not in contract:
+                raise ValidationError(f'Missing required key in contract: {key}')
+        if contract['status'] not in valid_statuses:
+            raise ValidationError(f'Invalid contract status. Must be one of: {", ".join(valid_statuses)}')
 
 
 def validate_performance(value):
     if not isinstance(value, dict):
         raise ValidationError('Performance must be a dictionary')
-    # required_keys = ['gpa', 'attendance']
-    # for key in required_keys:
-    #     if key not in value:
-    #         raise ValidationError(f'Missing required key in performance: {key}')
+    required_keys = ['gpa', 'attendance']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key in performance: {key}')
 
 
 def validate_school_fees(value):
     if not isinstance(value, dict):
         raise ValidationError('School Fees must be a dictionary')
-    # required_keys = ['paid', 'total', 'expected', 'total_paid', 'total_owed', 'discount', 'last_payment']
-    # for key in required_keys:
-    #     if key not in value:
-    #         raise ValidationError(f'Missing required key: {key}')
+    required_keys = ['paid', 'total', 'expected', 'total_paid', 'total_owed', 'discount', 'last_payment']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
 
 
 def validate_hostel(value):
     if not isinstance(value, dict):
         raise ValidationError('Hostel must be a dictionary')
 
-    # required_keys = ['hostel_id', 'room', 'amount_paid', 'date_assigned']
-    # for key in required_keys:
-    #     if key not in value:
-    #         raise ValidationError(f'Missing required key: {key}')
+    required_keys = ['hostel_id', 'room', 'amount_paid', 'date_assigned']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
 
 
 def validate_transport(value):
     if not isinstance(value, dict):
         raise ValidationError('Transport must be a dictionary')
 
-    # required_keys = ['transport_id', 'seat', 'amount_paid', 'date_assigned']
-    # for key in required_keys:
-    #     if key not in value:
-    #         raise ValidationError(f'Missing required key: {key}')
+    required_keys = ['transport_id', 'seat', 'amount_paid', 'date_assigned']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key: {key}')
 
 
 def validate_bank(value):
     if not isinstance(value, dict):
         raise ValidationError('Current Bank must be a dictionary')
     required_keys = ['bank_name', 'bank_code', 'bank_id', 'account_name', 'account_number']
-    # for key in required_keys:
-    #     if key not in value:
-    #         raise ValidationError(f'Missing required key in current term: {key}')
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key in current term: {key}')
 
 
 def validate_children(value):
@@ -114,6 +114,24 @@ def validate_assigned_classes(value):
             raise ValidationError('Each assigned classes must be a string')
         if not permission.strip():
             raise ValidationError('Empty assigned classes strings are not allowed')
+
+
+def validate_teaching_duty(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Teaching Duty must be a dictionary')
+    required_keys = ['class_grade',  'subject', 'day', 'period', 'classroom']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key in teaching duty: {key}')
+
+
+def validate_non_teaching_duty(value):
+    if not isinstance(value, dict):
+        raise ValidationError('Non Teaching Duty must be a dictionary')
+    required_keys = ['duty_type',  'date', 'start_time', 'end_time']
+    for key in required_keys:
+        if key not in value:
+            raise ValidationError(f'Missing required key in non teaching duty: {key}')
 
 
 class Stakeholder(models.Model):
@@ -182,6 +200,8 @@ class Stakeholder(models.Model):
     employment_type = models.CharField(max_length=255, null=True, blank=True)
     annual_leave_entitlement = models.CharField(max_length=255, null=True, blank=True)
     school_email = models.EmailField(max_length=255, null=True, blank=True, unique=True)
+    teaching_duty = models.JSONField(default=dict, null=True, blank=True, validators=[validate_teaching_duty])
+    non_teaching_duty = models.JSONField(default=dict, null=True, blank=True, validators=[validate_non_teaching_duty])
     is_deleted = models.BooleanField(default=False)
 
     # Timestamp fields
@@ -209,7 +229,59 @@ class Stakeholder(models.Model):
 
     def clean(self):
         super().clean()
-        if self.performance is None:
-            self.performance = {}
-        if self.school_fees is None:
-            self.school_fees = {}
+        if not self.performance:
+            self.performance = {
+                'gpa': None,
+                'attendance': None,
+            }
+        if not self.school_fees:
+            self.school_fees = {
+                'paid': False,
+                'total': 0,
+                'expected': 0,
+                'total_paid': 0,
+                'total_owed': 0,
+                'discount': 0,
+                'last_payment': None,
+            }
+        if not self.hostel:
+            self.hostel = {
+                'hostel_id': None,
+                'room': None,
+                'amount_paid': 0,
+                'date_assigned': None,
+            }
+        if not self.transport:
+            self.transport = {
+                'transport_id': None,
+                'seat': None,
+                'amount_paid': 0,
+                'date_assigned': None,
+            }
+        if not self.bank:
+            self.bank = {
+                'bank_name': None,
+                'bank_code': None,
+                'bank_id': None,
+                'account_name': None,
+                'account_number': None,
+            }
+        if not self.teaching_duty:
+            self.teaching_duty = {
+                'creator_id': None,
+                'class_grade': None,
+                'subject': None,
+                'day': None,
+                'period': None,
+                'classroom': None,
+                'created_at': models.DateTimeField(auto_now_add=True),
+            }
+        if not self.non_teaching_duty:
+            self.non_teaching_duty = {
+                'creator_id': None,
+                'duty_type': None,
+                'date': None,
+                'start_time': None,
+                'end_time': None,
+                'created_at': models.DateTimeField(auto_now_add=True),
+            }

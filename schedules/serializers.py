@@ -2,6 +2,7 @@ from rest_framework import serializers
 from .models import Schedule
 from users.serializers import UserBasicSerializer
 from schools.serializers import SchoolBasicSerializer
+from stakeholders.serializers import StakeholderRelationSerializer
 
 
 class ScheduleBasicSerializer(serializers.ModelSerializer):
@@ -12,6 +13,7 @@ class ScheduleBasicSerializer(serializers.ModelSerializer):
             'creator_id',
             'updated_by_id',
             'school_id',
+            'invigilator_id',
             'title',
             'description',
             'type',
@@ -32,6 +34,7 @@ class ScheduleRelationSerializer(serializers.ModelSerializer):
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
     school = SchoolBasicSerializer(read_only=True)
+    invigilator = StakeholderRelationSerializer(read_only=True)
     """
     Serializer for the CustomUser model.
     """
@@ -43,6 +46,7 @@ class ScheduleRelationSerializer(serializers.ModelSerializer):
             'creator_id',
             'updated_by_id',
             'school_id',
+            'invigilator_id',
             'title',
             'description',
             'type',
@@ -57,6 +61,7 @@ class ScheduleRelationSerializer(serializers.ModelSerializer):
             'creator',
             'updated_by',
             'school',
+            'invigilator',
             'created_at',
             'updated_at',
             'deleted_at',

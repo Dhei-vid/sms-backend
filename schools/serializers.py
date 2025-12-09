@@ -39,6 +39,13 @@ class SchoolBasicSerializer(serializers.ModelSerializer):
             'linkedin_url',
             'is_active',
             'classes',
+            'timetable_name',
+            'applicable_school_grade',
+            'academic_term',
+            'school_days',
+            'no_of_periods_per_day',
+            'default_period_duration',
+            'break_periods',
             'subjects',
             'status',
             'created_at',
@@ -84,14 +91,23 @@ class SchoolRelationSerializer(serializers.ModelSerializer):
             'linkedin_url',
             'is_active',
             'classes',
+            'timetable_name',
+            'applicable_school_grade',
+            'academic_term',
+            'school_days',
+            'no_of_periods_per_day',
+            'default_period_duration',
+            'break_periods',
             'subjects',
             'status',
+            'is_deleted',
             'creator',
             'updated_by',
             'created_at',
-            'updated_at'
+            'updated_at',
+            'deleted_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'creator_id', 'updated_by_id', 'created_at', 'updated_at',  'is_deleted', 'deleted_at']
 
     def get_subscription_details(self, obj):
         try:

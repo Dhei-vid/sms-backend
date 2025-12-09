@@ -14,6 +14,9 @@ from api.helpers import Utils
 from django.core.exceptions import ValidationError
 from schools.models import School
 from users.models import CustomUser
+from notifications.serializers import NotificationRelationSerializer
+from notifications.models import Notification
+from django.utils import timezone
 
 
 def validate_school(value):
@@ -22,6 +25,14 @@ def validate_school(value):
     found_school = School.objects.filter(id=value).exists()
     if not found_school:
         raise ValidationError('School with ID does not exist')
+
+
+def validate_stakeholder(value):
+    if not value:
+        raise ValidationError('Stakeholder ID is required')
+    found_stakeholder = Stakeholder.objects.filter(id=value).exists()
+    if not found_stakeholder:
+        raise ValidationError('Stakeholder with ID does not exist')
 
 
 def validate_stage(value):
@@ -40,10 +51,10 @@ def validate_documents(value):
             for key in required_keys:
                 if key not in document:
                     raise ValidationError(f'Missing required key in document: {key} in index: {index}')
-                # max_size = 5 * 1024 * 1024  # 5 MB
-                # file = document.get('file')
-                # if file.size > max_size:
-                #     raise serializers.ValidationError("File size must not exceed 5 MB.")
+                max_size = 5 * 1024 * 1024  # 5 MB
+                file = document.get('file')
+                if file.size > max_size:
+                    raise serializers.ValidationError("File size must not exceed 5 MB.")
 
 
 def validate_permissions(value):
@@ -84,6 +95,8 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'age',
             'performance',
             'bank',
+            'teaching_duty',
+            'non_teaching_duty',
             'children',
             'relationship_to_student',
             'occupation',
@@ -122,6 +135,9 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
     attachments = serializers.SerializerMethodField()
     notes = serializers.SerializerMethodField()
     stage_text = SerializerMethodField()
+    notifications = SerializerMethodField()
+    teaching_duty_details = SerializerMethodField()
+    non_teaching_duty_details = SerializerMethodField()
 
     def get_children_details(self, obj):
         if not obj.children:
@@ -164,12 +180,17 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'age',
             'performance',
             'bank',
+            'teaching_duty',
+            'non_teaching_duty',
+            'teaching_duty_details',
+            'non_teaching_duty_details',
             'children',
             'children_details',
             'relationship_to_student',
             'occupation',
             'stage',
             'stage_text',
+            'notifications',
             'performance_highlights',
             'common_exam_score',
             'last_grade_completed',
@@ -242,8 +263,13 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
         notes = Note.objects.filter(user_id=obj.user_id)
         return NoteRelationSerializer(notes, many=True).data
 
+    def get_notifications(self, obj):
+        notifications = Notification.objects.filter(creator_id=obj.user_id)
+        return NotificationRelationSerializer(notifications, many=True).data
+
     def get_stage_text(self, obj):
         text = Utils.get_stakeholder_stage(obj.stage)
+        return text
 
     def get_primary_contact(self, obj):
         if not obj.primary_contact:
@@ -254,6 +280,41 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
         if not obj.emergency_contact:
             return None
         return StakeholderRelationSerializer(obj.emergency_contact, context=self.context).data
+
+    def get_teaching_duty_details(self, obj):
+        if not obj.teaching_duty:
+            return None  # Return None if teaching duty is not set
+        try:
+            creator = CustomUser.objects.get(id=obj.teaching_duty.get('creator_id'))
+            return  {
+                    'creator_id': obj.teaching_duty.get('creator_id'),
+                    'class_grade': obj.teaching_duty.get('class_grade'),
+                    'subject':obj.teaching_duty.get('subject'),
+                    'day': obj.teaching_duty.get('day'),
+                    'period': obj.teaching_duty.get('period'),
+                    'classroom': obj.teaching_duty.get('classroom'),
+                    'created_at': obj.teaching_duty.get('created_at'),
+                    'creator': CustomUserSerializer(creator).data if 'creator_id' in obj.teaching_duty else None
+                }
+        except ObjectDoesNotExist:
+            return None
+
+    def get_non_teaching_duty_details(self, obj):
+        if not obj.non_teaching_duty:
+            return None  # Return None if teaching duty is not set
+        try:
+            creator = CustomUser.objects.get(id=obj.non_teaching_duty.get('creator_id'))
+            return  {
+                    'creator_id': obj.non_teaching_duty.get('creator_id'),
+                    'duty_type': obj.non_teaching_duty.get('duty_type'),
+                    'date': obj.non_teaching_duty.get('date'),
+                    'start_time': obj.non_teaching_duty.get('start_time'),
+                    'end_time': obj.non_teaching_duty.get('end_time'),
+                    'created_at': obj.non_teaching_duty.get('created_at'),
+                    'creator': CustomUserSerializer(creator).data if 'creator_id' in obj.non_teaching_duty else None
+                }
+        except ObjectDoesNotExist:
+            return None
 
 
 class AdmissionSerializer(serializers.Serializer):
@@ -283,3 +344,22 @@ class AdmissionSerializer(serializers.Serializer):
     annual_leave_entitlement = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     school_email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)
     permissions = serializers.ListField(required=False, allow_null=True, validators=[validate_permissions])
+
+
+class TeachingDutySerializer(serializers.Serializer):
+    stakeholder_id = serializers.CharField(required=True, validators=[validate_stakeholder])
+    class_grade = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    subject = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    date = serializers.DateField(default=timezone.now().strftime('%Y-%m-%d'))
+    period = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    classroom = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    created_at = serializers.DateTimeField(default=timezone.now())
+
+
+class NonTeachingDutySerializer(serializers.Serializer):
+    stakeholder_id = serializers.CharField(required=True, validators=[validate_stakeholder])
+    date = serializers.DateField(default=timezone.now().strftime('%Y-%m-%d'))
+    duty_type = serializers.CharField(max_length=20, required=False, allow_null=True, allow_blank=True)
+    start_time = serializers.TimeField(required=False, allow_null=True)
+    end_time = serializers.TimeField(required=False, allow_null=True)
+    created_at = serializers.DateTimeField(default=timezone.now())

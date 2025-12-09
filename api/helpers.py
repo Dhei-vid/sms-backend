@@ -145,7 +145,8 @@ class Utils:
         #     [user.email],
         #     fail_silently=False,
         # )
-        subject = 'Password Reset' if is_reset else 'Welcome to BenionML'
+        app_name = settings.APP_NAME
+        subject = 'Password Reset' if is_reset else f'Welcome to {app_name}'
         template_name = 'emails/password_reset.html' if is_reset else 'emails/welcome_password.html'
 
         # Render HTML email
@@ -154,7 +155,7 @@ class Utils:
             {
                 'year': datetime.now().year,
                 'user': user,
-                'app_name': os.getenv('APP_NAME'),
+                'app_name': app_name,
                 'temporary_password': password,
             }
         )
@@ -175,6 +176,8 @@ class Utils:
         from schools.models import School
         from stakeholders.models import Stakeholder
         from users.models import CustomUser
+        from user_requests.models import LeavePolicy, UserRequest
+        from transactions.models import Transaction
 
         school_id = data.get('school_id', request.user.school_id)
         driver_id = data.get('driver_id')
@@ -185,6 +188,13 @@ class Utils:
         supervisor_id = data.get('supervisor_id')
         staff_member_id = data.get('staff_member_id')
         coverage_staff_id = data.get('coverage_staff_id')
+        leave_policy_id = data.get('leave_policy_id')
+        leave_request_id = data.get('leave_request_id')
+        invigilator_id = data.get('invigilator_id')
+        teacher_id = data.get('teacher_id')
+        stakeholder_id = data.get('stakeholder_id')
+        head_of_department_id = data.get('head_of_department_id')
+        transaction_id = data.get('transaction_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -217,6 +227,12 @@ class Utils:
                 return False, 'Guardian must be a parent type stakeholder'
             save_params['guardian_id'] = guardian_id
 
+        if head_of_department_id:
+            found_head_of_department = Stakeholder.objects.filter(id=head_of_department_id).first()
+            if not found_head_of_department:
+                return False, 'Head of department does not exist'
+            save_params['head_of_department_id'] = head_of_department_id
+
         if emergency_contact_id:
             found_emergency_contact = Stakeholder.objects.filter(id=emergency_contact_id).first()
             if not found_emergency_contact:
@@ -247,12 +263,52 @@ class Utils:
                 return False, 'Coverage Staff is not a valid stakeholder'
             save_params['coverage_staff_id'] = coverage_staff_id
 
+        if teacher_id:
+            found_teacher = Stakeholder.objects.filter(id=teacher_id).first()
+            if not found_teacher:
+                return False, 'Teacher is not a valid stakeholder'
+            save_params['teacher_id'] = teacher_id
+
+        if stakeholder_id:
+            found_stakeholder = Stakeholder.objects.filter(id=stakeholder_id).first()
+            if not found_stakeholder:
+                return False, 'Stakeholder is not valid'
+            save_params['stakeholder_id'] = stakeholder_id
+
+        if invigilator_id:
+            found_invigilator = Stakeholder.objects.filter(id=invigilator_id).first()
+            if not found_invigilator:
+                return False, 'Invigilator is not a valid stakeholder'
+            save_params['invigilator_id'] = invigilator_id
+
+        if leave_policy_id:
+            found_leave_policy = LeavePolicy.objects.filter(id=leave_policy_id).first()
+            if not found_leave_policy:
+                return False, 'Leave policy is not a valid policy'
+            save_params['leave_policy_id'] = leave_policy_id
+
+        if leave_request_id:
+            found_leave_request = UserRequest.objects.filter(id=leave_request_id).first()
+            if not found_leave_request:
+                return False, 'Request is not a valid user request'
+            save_params['leave_request_id'] = leave_request_id
+
+        if transaction_id:
+            found_transaction = Transaction.objects.filter(id=transaction_id).first()
+            if not found_transaction:
+                return False, 'Transaction does not exist'
+            save_params['transaction_id'] = transaction_id
+
         if state == 'create':
             save_params['creator_id'] = request.user.id
         else:
             save_params['updated_by_id'] = request.user.id
 
         return True, save_params
+
+    @staticmethod
+    def generate_reference(text_prefix='REF'):
+        return f"{text_prefix.upper()}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
     @staticmethod
     def get_stakeholder_stage(value):

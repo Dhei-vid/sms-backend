@@ -1,0 +1,88 @@
+name: Deploy ph-sms-api backend
+
+on:
+  push:
+    branches: [ main, ph-main, develop, ph-develop ]
+  pull_request:
+    branches: [ main, ph-main, develop, ph-develop ]
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: api/ph-sms-api
+  IMAGE_TAG: latest
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.12.6
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt
+
+  deploy:
+    runs-on: ubuntu-latest
+
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credential
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: List Docker images before build
+        run: docker images
+
+      - name: Build Docker image
+        run: |
+          docker build --no-cache --pull \
+            -t ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }} .
+          docker tag ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }} \
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - name: Push Docker image
+        run: |
+          docker push ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
+          docker push ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+
+      - name: Verify ECR image digest
+        run: |
+          echo "Latest image digest:"
+          aws ecr describe-images \
+            --repository-name $ECR_REPOSITORY \
+            --image-ids imageTag=$IMAGE_TAG \
+            --query 'imageDetails[0].imageDigest' \
+            --output text
+
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            # assumptions: repository on EC2 is at /home/ubuntu/ph-sms-api and a docker-compose file exists
+            cd /home/ubuntu/ph-sms-api || exit 1
+            docker-compose -f ph-sms-api-backend.yml down || true
+            # remove old image (ignore errors)
+            docker image rm ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }} || true
+            docker-compose -f ph-sms-api-backend.yml pull
+            docker-compose -f ph-sms-api-backend.yml up -d --force-recreate

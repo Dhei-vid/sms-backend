@@ -20,6 +20,7 @@ from notifications.models import Notification
 from subscriptions.models import Subscription
 import datetime as default_datetime
 from dateutil.relativedelta import relativedelta
+from products.models import Order
 
 
 # Create your views here.
@@ -40,7 +41,9 @@ class WalletsView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if not queryset.exists() and request.user.role not in ['moderator', 'admin']:
             return ApiResponse.error(
                 error='Forbidden: You do not have permission to access this resource.',
@@ -133,6 +136,11 @@ class WalletDetailView(APIView):
                     error='Wallet Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
                 )
+            if wallet.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='Wallet already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
             serializer = WalletRelationSerializer(wallet)
             return ApiResponse.success(
                 data=serializer.data,
@@ -160,6 +168,11 @@ class WalletDetailView(APIView):
                 )
             ulid_obj = ULID.from_str(wallet_id.upper())
             wallet = Wallet.objects.get(id=str(ulid_obj))
+            if wallet.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='Wallet already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
             data = request.data.copy()
             school_id = data['school_id'] if 'school_id' in data else None
             serializer = WalletBasicSerializer(wallet, data=data, partial=True)
@@ -200,7 +213,15 @@ class WalletDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(wallet_id.upper())
             wallet = Wallet.objects.get(id=str(ulid_obj))
-            wallet.delete()
+            if request.user.role == 'admin':
+                wallet.delete()
+            else:
+                if wallet.is_deleted:
+                    return ApiResponse.error(
+                        error='Wallet already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                wallet.soft_delete()
             return ApiResponse.success(
                 message='Wallet Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT
@@ -467,6 +488,7 @@ class MakePaymentView(APIView):
             payment_type = data.get('payment_type')
             subscription_id = data.get('subscription_id')
             fees_type = data.get('fees_type')
+            order_id = data.get('order_id')
 
             transaction = {
                 'creator_id': request.user.id,
@@ -590,6 +612,26 @@ class MakePaymentView(APIView):
                     'total': (stakeholder.school_fees.get('total', 0) or 0),
                 }
                 stakeholder.save()
+            elif payment_type == 'order':
+                transaction['payment_type'] = payment_type
+                transaction['transaction_type'] = 'income'
+
+                order = Order.objects.filter(id=order_id, status='pending').first()
+                if not order:
+                    return ApiResponse.error(
+                        error='Pending Order not found for payment.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                order.status = 'completed'
+                order.save()
+                transaction['description'] = f'Payment for order {order.code}' if order_id else f'Payment for {payment_type}'
+                school = School.objects.filter(id=school_id).first()
+                if not school:
+                    return ApiResponse.error(
+                        error='School not found for order payment.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                transaction['school_id'] = school_id
             else:
                 return ApiResponse.error(
                     error='Invalid payment type',

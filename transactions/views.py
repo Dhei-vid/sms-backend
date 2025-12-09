@@ -80,7 +80,9 @@ class TransactionsView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+        queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -103,7 +105,7 @@ class TransactionsView(ListCreateAPIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -143,6 +145,11 @@ class TransactionDetailView(APIView):
                     error='Transaction Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
                 )
+            if transaction.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='Transaction already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
             serializer = TransactionRelationSerializer(transaction)
             return ApiResponse.success(
                 data=serializer.data,
@@ -163,7 +170,7 @@ class TransactionDetailView(APIView):
         try:
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
-            if not is_valid_subscription:
+            if request.user.role != 'admin' and not is_valid_subscription:
                 return ApiResponse.error(
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
@@ -203,7 +210,15 @@ class TransactionDetailView(APIView):
         try:
             ulid_obj = ULID.from_str(transaction_id.upper())
             transaction = Transaction.objects.get(id=str(ulid_obj))
-            transaction.delete()
+            if request.user.role == 'admin':
+                transaction.delete()
+            else:
+                if transaction.is_deleted:
+                    return ApiResponse.error(
+                        error='Transaction already deleted',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                transaction.soft_delete()
             return ApiResponse.success(
                 message='Transaction Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT

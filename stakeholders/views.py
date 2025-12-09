@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from .serializers import StakeholderBasicSerializer, StakeholderRelationSerializer
+from .serializers import StakeholderBasicSerializer, StakeholderRelationSerializer, TeachingDutySerializer, NonTeachingDutySerializer
 from ulid import ULID
 from .models import Stakeholder
 from api.helpers import ApiResponse, Authorization, Utils
@@ -32,6 +32,8 @@ class StakeholdersView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -181,3 +183,51 @@ class StakeholderDetailView(APIView):
                 error=f'Error deleting stakeholder: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class AssignDutyView(APIView):
+    def post(self, request):
+        data = request.data.copy()
+        duty_type = data.get('type', 'teaching')
+
+        if duty_type not in ['teaching', 'non teaching']:
+            return ApiResponse.error(error=f'{duty_type} is not a valid choice')
+
+        serializer = TeachingDutySerializer(data=data)
+        if duty_type == 'non teaching':
+            serializer = NonTeachingDutySerializer(data=data)
+
+        if serializer.is_valid():
+            response_data = serializer.data
+            response_data['creator_id'] = request.user.id
+
+            found_stakeholder = Stakeholder.objects.get(id=response_data['stakeholder_id'])
+            if not found_stakeholder:
+                return ApiResponse.error(error='Stakeholder is not valid')
+
+            if duty_type == 'teaching':
+                found_stakeholder.teaching_duty = {
+                    'creator_id': response_data['creator_id'] or None,
+                    'class_grade': response_data['class_grade'] or None,
+                    'subject': response_data['subject'] or None,
+                    'day': response_data['date'] or None,
+                    'period': response_data['period'] or None,
+                    'classroom': response_data['classroom'] or None,
+                    'created_at': response_data['created_at'] or None,
+                }
+            else:
+                found_stakeholder.non_teaching_duty = {
+                    'creator_id': response_data['creator_id'] or None,
+                    'duty_type': response_data['duty_type'] or None,
+                    'date': response_data['date'] or None,
+                    'start_time': response_data['start_time'] or None,
+                    'end_time': response_data['end_time'] or None,
+                    'created_at': response_data['created_at'] or None,
+                }
+            found_stakeholder.save()
+
+            return ApiResponse.success(
+                data=StakeholderRelationSerializer(found_stakeholder).data,
+                message='Duty Assigned Successfully'
+            )
+        return ApiResponse.error(http_data=serializer.errors)

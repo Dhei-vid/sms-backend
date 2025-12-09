@@ -16,13 +16,14 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-import os
 from django.http import HttpResponse
-from django.conf import settings
 from django.conf.urls.static import static
+from django.conf import settings
+
+app_name = settings.APP_NAME
 
 urlpatterns = [
-    path('', lambda request: HttpResponse(f"{os.getenv('APP_NAME')} is Ok"), name='home'),
+    path('', lambda request: HttpResponse(f"{app_name} is Ok"), name='home'),
     path('admin/', admin.site.urls),
     path('api/', include('api.urls')),
 ]
