@@ -6,6 +6,7 @@ from api.helpers import ULIDField
 import datetime
 from django.core.validators import MinValueValidator
 from decimal import Decimal
+from api.helpers import Utils
 
 
 def generate_reference():
@@ -27,14 +28,22 @@ class Transaction(models.Model):
     transaction_type = models.CharField(max_length=15, null=True, blank=True)
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal(50.00), "Amount must be a positive integer")])
     date = models.DateField(null=True, blank=True, default=datetime.date.today)
-    reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=generate_reference)
+    reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=Utils.generate_reference('TXN'))
     description = models.TextField(max_length=225, null=True, blank=True)
     category = models.CharField(max_length=15, null=True, blank=True)
     currency = models.CharField(max_length=10, null=True, blank=True, default='NGN')
     payment_status = models.CharField(max_length=15, null=True, blank=True, default="not complete")
     status = models.CharField(max_length=15, null=True, blank=True, default="pending")
+    is_deleted = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.deleted_at = datetime.datetime.now()
+        self.save(update_fields=["is_deleted", "deleted_at"])
 
     def __str__(self):
         return f"Transaction {self.id} - {self.amount} {self.payment_type}"

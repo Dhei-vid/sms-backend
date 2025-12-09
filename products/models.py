@@ -42,6 +42,10 @@ def validate_items(value):
                 f"Each item must contain the following keys: {', '.join(required_keys)}.")
         if Product.objects.filter(id=item['product_id']).count() == 0:
             raise ValidationError(f"Product with id {item['product_id']} does not exist.")
+        if not isinstance(item['quantity'], int) or item['quantity'] <= 0:
+            raise ValidationError("Quantity must be a positive integer.")
+        if not isinstance(item['price'], (int, float)) or item['price'] < 0:
+            raise ValidationError("Price must be a non-negative number.")
     return value
 
 
@@ -151,9 +155,16 @@ class Order(models.Model):
         on_delete=models.SET_NULL,
         null=True
     )
+    transaction = models.ForeignKey(
+        'transactions.Transaction',
+        related_name='order_transactions',
+        on_delete=models.SET_NULL,
+        null=True
+    )
     code = models.CharField(max_length=100, unique=True, blank=False, null=False, default=Utils.generate_reference('ORD'))
     total_amount = models.DecimalField(max_digits=10, decimal_places=2, blank=False, null=False)
     items = models.JSONField(default=list, blank=False, null=False, validators=[validate_items])
+    status = models.CharField(max_length=50, choices=STATUS_CHOICES, default='pending')
     is_deleted = models.BooleanField(default=False)
 
     created_at = models.DateTimeField(auto_now_add=True)

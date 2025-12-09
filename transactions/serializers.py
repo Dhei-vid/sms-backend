@@ -32,7 +32,7 @@ class TransactionBasicSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ('created_at', 'updated_at')
+        read_only_fields = ('created_at', 'updated_at', 'reference')
 
 
 class TransactionRelationSerializer(serializers.ModelSerializer):
@@ -65,6 +65,7 @@ class TransactionRelationSerializer(serializers.ModelSerializer):
             'access_code',
             'payment_status',
             'status',
+            'is_deleted',
             'creator',
             'updated_by',
             'receiver',
@@ -72,6 +73,7 @@ class TransactionRelationSerializer(serializers.ModelSerializer):
             'wallet',
             'created_at',
             'updated_at',
+            'deleted_at',
         ]
         read_only_fields = [
             'id',
@@ -82,4 +84,6 @@ class TransactionRelationSerializer(serializers.ModelSerializer):
             'wallet',
             'created_at',
             'updated_at',
+            'deleted_at',
+            'is_deleted',
         ]

@@ -20,6 +20,7 @@ from notifications.models import Notification
 from subscriptions.models import Subscription
 import datetime as default_datetime
 from dateutil.relativedelta import relativedelta
+from products.models import Order
 
 
 # Create your views here.
@@ -467,6 +468,7 @@ class MakePaymentView(APIView):
             payment_type = data.get('payment_type')
             subscription_id = data.get('subscription_id')
             fees_type = data.get('fees_type')
+            order_id = data.get('order_id')
 
             transaction = {
                 'creator_id': request.user.id,
@@ -590,6 +592,26 @@ class MakePaymentView(APIView):
                     'total': (stakeholder.school_fees.get('total', 0) or 0),
                 }
                 stakeholder.save()
+            elif payment_type == 'order':
+                transaction['payment_type'] = payment_type
+                transaction['transaction_type'] = 'income'
+
+                order = Order.objects.filter(id=order_id, status='pending').first()
+                if not order:
+                    return ApiResponse.error(
+                        error='Pending Order not found for payment.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                order.status = 'completed'
+                order.save()
+                transaction['description'] = f'Payment for order {order.code}' if order_id else f'Payment for {payment_type}'
+                school = School.objects.filter(id=school_id).first()
+                if not school:
+                    return ApiResponse.error(
+                        error='School not found for order payment.',
+                        http_status=status.HTTP_400_BAD_REQUEST
+                    )
+                transaction['school_id'] = school_id
             else:
                 return ApiResponse.error(
                     error='Invalid payment type',

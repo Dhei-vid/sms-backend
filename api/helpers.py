@@ -177,6 +177,7 @@ class Utils:
         from stakeholders.models import Stakeholder
         from users.models import CustomUser
         from user_requests.models import LeavePolicy, UserRequest
+        from transactions.models import Transaction
 
         school_id = data.get('school_id', request.user.school_id)
         driver_id = data.get('driver_id')
@@ -193,6 +194,7 @@ class Utils:
         teacher_id = data.get('teacher_id')
         stakeholder_id = data.get('stakeholder_id')
         head_of_department_id = data.get('head_of_department_id')
+        transaction_id = data.get('transaction_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -290,6 +292,12 @@ class Utils:
             if not found_leave_request:
                 return False, 'Request is not a valid user request'
             save_params['leave_request_id'] = leave_request_id
+
+        if transaction_id:
+            found_transaction = Transaction.objects.filter(id=transaction_id).first()
+            if not found_transaction:
+                return False, 'Transaction does not exist'
+            save_params['transaction_id'] = transaction_id
 
         if state == 'create':
             save_params['creator_id'] = request.user.id
