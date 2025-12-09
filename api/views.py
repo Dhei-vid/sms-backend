@@ -22,6 +22,10 @@ from rest_framework.permissions import AllowAny
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth import get_backends
+from .utils import (
+    upload_file_to_s3, upload_to_folder, get_file_url, delete_file,
+    file_exists, generate_presigned_upload_url, generate_safe_filename
+)
 
 app_env = settings.APP_ENVIRONMENT
 user_password = settings.USER_PASSWORD
@@ -230,3 +234,92 @@ class GoogleView(APIView):
                 error=f'Google login failed: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class FileUploadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """
+        Upload a file to S3 (normal upload via Django).
+        """
+        if "file" not in request.FILES:
+            return Response({"error": "file is required"}, status=400)
+
+        file = request.FILES["file"]
+        safe_name = generate_safe_filename(file.name)
+
+        # Upload to root folder
+        stored_path = upload_file_to_s3(file, safe_name)
+        file_url = get_file_url(stored_path)
+
+        return Response({
+            "status": True,
+            "filename": stored_path,
+            "url": file_url
+        })
+
+
+class FolderUploadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """
+        Upload into a folder: e.g. /documents/file.png
+        """
+        if "file" not in request.FILES or "folder" not in request.data:
+            return Response({"error": "file and folder are required"}, status=400)
+
+        file = request.FILES["file"]
+        folder = request.data["folder"]
+
+        stored_path = upload_to_folder(folder, file, file.name)
+        file_url = get_file_url(stored_path)
+
+        return Response({
+            "status": True,
+            "filename": stored_path,
+            "url": file_url
+        })
+
+
+class FileDeleteView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request):
+        """
+        Delete file from S3.
+        """
+        filename = request.data.get("filename")
+
+        if not filename:
+            return Response({"error": "filename is required"}, status=400)
+
+        if not file_exists(filename):
+            return Response({"error": "file not found"}, status=404)
+
+        delete_file(filename)
+
+        return Response({"status": True, "message": "file deleted"})
+
+
+class PresignedUrlView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """
+        Get a presigned URL so frontend can upload directly to S3.
+        """
+        if "filename" not in request.data:
+            return Response({"error": "filename is required"}, status=400)
+
+        filename = request.data["filename"]
+        safe_name = generate_safe_filename(filename)
+
+        presigned = generate_presigned_upload_url(safe_name)
+
+        return Response({
+            "status": True,
+            "upload": presigned,
+            "filename": safe_name
+        })

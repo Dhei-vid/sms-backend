@@ -2,6 +2,7 @@ from django.urls import path, include
 from .views import LoginView, LogoutView, ChangePasswordView, ForgotPasswordView, GoogleView
 from chats.views import EmbeddingView
 from contact_us.views import RequestDemoView
+from .views import (FileUploadView, FolderUploadView, FileDeleteView, PresignedUrlView)
 
 urlpatterns = [
     path('auth/login', LoginView.as_view(), name='login'),
@@ -30,5 +31,9 @@ urlpatterns = [
     path('logout', LogoutView.as_view(), name='logout'),
     path('request-demo', RequestDemoView.as_view(), name='request-demo'),
     path('auth/forgot-password', ForgotPasswordView.as_view(), name='forgot-password'),
-    path('embeddings', EmbeddingView.as_view(), name='users-embeddings')
+    path('embeddings', EmbeddingView.as_view(), name='users-embeddings'),
+    path("upload/file/", FileUploadView.as_view(), name="upload-file"),
+    path("upload/folder/", FolderUploadView.as_view(), name="upload-folder"),
+    path("upload/presigned/", PresignedUrlView.as_view(), name="presigned-upload"),
+    path("upload/delete/", FileDeleteView.as_view(), name="delete-file"),
 ]
