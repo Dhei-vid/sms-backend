@@ -38,12 +38,14 @@ CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:8080",
     "http://127.0.0.1:8080",
+    "https://api-sms.penetraliahub.com",
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
 ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
+    "api-sms.penetraliahub.com",
 ]
 
 CORS_ALLOW_HEADERS = [
