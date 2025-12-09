@@ -41,6 +41,7 @@ class WalletRelationSerializer(serializers.ModelSerializer):
             'user_id',
             'balance',
             'currency',
+            'is_deleted',
             'status',
             'creator',
             'updated_by',
@@ -48,5 +49,6 @@ class WalletRelationSerializer(serializers.ModelSerializer):
             'user',
             'created_at',
             'updated_at',
+            'deleted_at',
         ]
-        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'school', 'user', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'creator', 'updated_by', 'creator',  'creator_id', 'updated_by_id', 'created_at', 'updated_at',  'is_deleted', 'deleted_at']

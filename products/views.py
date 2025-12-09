@@ -12,6 +12,7 @@ from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
 from api.helpers import Utils, Authorization
+from rest_framework.parsers import MultiPartParser, FormParser
 
 
 # Create your views here.
@@ -20,6 +21,7 @@ class ProductsView(ListCreateAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = ProductRelationSerializer
     pagination_class = CustomPagination
+    parser_classes = [MultiPartParser, FormParser]
 
     def get_queryset(self):
         if self.request.user.role in ['admin', 'moderator']:
@@ -33,6 +35,8 @@ class ProductsView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -196,6 +200,8 @@ class OrdersView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(

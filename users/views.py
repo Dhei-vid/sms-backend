@@ -1,10 +1,8 @@
 from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from .serializers import CustomUserSerializer, UserBasicSerializer
-from django.shortcuts import get_object_or_404
 from ulid import ULID
 from .models import CustomUser
 from api.helpers import ApiResponse
@@ -18,10 +16,10 @@ from stakeholders.models import Stakeholder
 from notifications.models import Notification
 from wallets.models import Wallet
 from django.conf import settings
-from api.permissions import HasPermission
 from stakeholders.serializers import AdmissionSerializer, StakeholderBasicSerializer, StakeholderRelationSerializer
 from attachments.serializers import AttachmentBasicSerializer
 from attachments.models import Attachment
+from rest_framework.parsers import MultiPartParser, FormParser
 
 bulk_default_password = settings.USER_PASSWORD
 app_env = settings.APP_ENVIRONMENT
@@ -52,6 +50,8 @@ class UsersView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -399,6 +399,7 @@ class BulkUsersAddView(APIView):
 class AdmissionRegisterView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
         data = request.data.copy()

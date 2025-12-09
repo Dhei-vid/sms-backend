@@ -40,6 +40,8 @@ class CbtExamsView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -216,6 +218,8 @@ class CbtResultsView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(
@@ -416,6 +420,8 @@ class CbtQuestionsView(ListCreateAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset().filter(is_deleted=False)
+        if request.user.role == 'admin':
+            queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(

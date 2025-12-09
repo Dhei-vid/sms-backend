@@ -5,6 +5,7 @@ from api.helpers import ULIDField
 from users.models import CustomUser
 from django.core.validators import MinValueValidator
 from decimal import Decimal
+import datetime
 
 
 class Wallet(models.Model):
@@ -28,8 +29,16 @@ class Wallet(models.Model):
     balance = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True, validators=[MinValueValidator(Decimal(100.00), "Amount must be a positive integer")], default=0.00)
     currency = models.CharField(max_length=10, null=True, blank=True, default='NGN')
     status = models.CharField(max_length=10, null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.deleted_at = datetime.datetime.now()
+        self.save(update_fields=["is_deleted", "deleted_at"])
 
     def clean(self):
         # Validate that the user exists and is not linked to another wallet
