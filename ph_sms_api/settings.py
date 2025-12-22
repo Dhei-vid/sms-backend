@@ -36,9 +36,10 @@ DEBUG = True
 # Also ensure these are set
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
     "https://api-sms.penetraliahub.com",
+    "https://sms-pen.netlify.app"
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
@@ -46,6 +47,7 @@ ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
     "api-sms.penetraliahub.com",
+    "sms-pen.netlify.app"
 ]
 
 CORS_ALLOW_HEADERS = [
