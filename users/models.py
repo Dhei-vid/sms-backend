@@ -16,6 +16,17 @@ def validate_permissions(value):
             raise ValidationError('Empty permission strings are not allowed')
 
 
+def validate_ip_addresses(value):
+    if not isinstance(value, list):
+        raise ValidationError('IP Addresses must be a list')
+
+    for ip_address in value:
+        if not isinstance(ip_address, str):
+            raise ValidationError('Each IP Address must be a string')
+        if not ip_address.strip():
+            raise ValidationError('Empty IP Address strings are not allowed')
+
+
 # Create your models here.
 class CustomUser(AbstractUser):
     GENDER_CHOICES = [
@@ -90,7 +101,7 @@ class CustomUser(AbstractUser):
     permissions = models.JSONField(default=list, blank=True, validators=[validate_permissions], help_text='List of permission strings')
     ip_address = models.CharField(max_length=20, null=True, blank=True)
     last_login_ip = models.CharField(max_length=20, null=True, blank=True)
-
+    ip_addresses = models.JSONField(default=list, blank=True, validators=[validate_ip_addresses], help_text='List of IP Addresses strings')
 
     is_deleted = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
