@@ -13,7 +13,10 @@ from django.contrib.auth import get_user_model
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework import status
 from rest_framework.response import Response
+import socket
+from rest_framework_simplejwt.tokens import RefreshToken
 
+app_env = settings.APP_ENVIRONMENT
 
 class ULIDField(models.CharField):
     def __init__(self, *args, **kwargs):
@@ -329,6 +332,72 @@ class Utils:
                 pass
 
         return stage
+
+    @staticmethod
+    def get_ip_address():
+        hostname = socket.gethostname()
+        if app_env == 'development':
+            print(f'Hostname: {hostname}')
+        ip = socket.gethostbyname(hostname)
+        if app_env == 'development':
+            print(f'IP Address: {ip}')
+        return ip
+
+    @staticmethod
+    def get_login_data(user, user_serializer):
+        # Generate token
+        refresh = RefreshToken.for_user(user)
+        data = {
+            'access_token': str(refresh.access_token),
+            'refresh_token': str(refresh),
+            'token_type': 'Bearer',
+            'user': user_serializer.data
+        }
+        return data
+
+    @staticmethod
+    def set_cookies(response, user):
+        # Set cookies for tokens
+        refresh = RefreshToken.for_user(user)
+        access_token_expiry = settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']
+        refresh_token_expiry = settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME']
+        env_prod = settings.APP_ENVIRONMENT == 'production' or settings.APP_ENVIRONMENT == 'staging'
+
+        response.set_cookie(
+            key="access_token",
+            value=refresh.access_token,
+            httponly=True,
+            secure=env_prod,  # use True in production with HTTPS
+            samesite="Lax",
+            max_age=int(access_token_expiry.total_seconds())
+        )
+
+        response.set_cookie(
+            key="refresh_token",
+            value=refresh,
+            httponly=True,
+            secure=True,
+            samesite="Lax",
+            max_age=int(refresh_token_expiry.total_seconds())
+        )
+
+        ip_address = Utils.get_ip_address()
+        response.set_cookie(
+            key="ip_address",
+            value=ip_address,
+            httponly=False,
+            secure=env_prod,  # use True in production with HTTPS
+            samesite="Lax",
+            max_age=int(refresh_token_expiry.total_seconds())
+        )
+
+        if ip_address:
+            user.last_login_ip = ip_address
+
+            if ip_address not in user.ip_addresses:
+                user.ip_addresses.append(ip_address)
+
+            user.save()
 
 
 class AsyncJWTAuthentication(JWTAuthentication):

@@ -46,19 +46,15 @@ class LoginView(APIView):
             if user:
                 login(request, user)
                 user_serializer = CustomUserSerializer(user)
+                data = Utils.get_login_data(user, user_serializer)
 
-                # Generate token
-                refresh = RefreshToken.for_user(user)
-                data = {
-                    'access_token': str(refresh.access_token),
-                    'refresh_token': str(refresh),
-                    'token_type': 'Bearer',
-                    'user': user_serializer.data
-                }
-
-                return ApiResponse.success(
+                response = ApiResponse.success(
                     data=data, message='Login Successful'
                 )
+
+                Utils.set_cookies(response, user)
+
+                return response
             return ApiResponse.error(
                 error='Invalid credentials', http_status=status.HTTP_401_UNAUTHORIZED
             )
@@ -80,10 +76,17 @@ class LogoutView(APIView):
 
             token = RefreshToken(refresh_token)
             token.blacklist()
-            return ApiResponse.success(
+            response = ApiResponse.success(
                 message='Logged out successfully',
                 http_status=status.HTTP_200_OK
             )
+
+            # Clear cookies if tokens are stored in cookies
+            response.delete_cookie('access_token')
+            response.delete_cookie('refresh_token')
+            response.delete_cookie('ip_address')
+
+            return response
         except TokenError:
             return ApiResponse.error(
                 error='Invalid or expired token',
@@ -191,6 +194,8 @@ class GoogleView(APIView):
                         http_status=status.HTTP_400_BAD_REQUEST
                     )
 
+                ip_address = Utils.get_ip_address()
+
                 # If user does not exist, we can create a new user
                 user = CustomUser.objects.create(
                     first_name=first_name,
@@ -199,7 +204,8 @@ class GoogleView(APIView):
                     username=username,
                     profile_image_url=profile_image_url,
                     password=make_password(user_password),
-                    is_active=True
+                    is_active=True,
+                    ip_address=ip_address if ip_address else None
                 )
                 message = 'Google created and login successful'
             else:
@@ -213,20 +219,17 @@ class GoogleView(APIView):
             login(request, user)
             user_serializer = CustomUserSerializer(user)
 
-            # Generate token
-            refresh = RefreshToken.for_user(user)
-            data = {
-                'access_token': str(refresh.access_token),
-                'refresh_token': str(refresh),
-                'token_type': 'Bearer',
-                'user': user_serializer.data
-            }
+            data = Utils.get_login_data(user, user_serializer)
 
-            return ApiResponse.success(
+            response = ApiResponse.success(
                 message=message,
                 http_status=status.HTTP_200_OK,
                 data=data
             )
+
+            Utils.set_cookies(response, user)
+
+            return response
         except Exception as error:
             if app_env == 'development':
                 print(f"Google login error: {str(error)}")

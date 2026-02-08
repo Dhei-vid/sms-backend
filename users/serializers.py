@@ -96,7 +96,9 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'groups',
             'user_permissions',
             'ip_address',
-            'last_login_ip',
+            # 'last_login_ip',
+            # 'ip_addresses',
+            # 'last_login',
             'permissions',
             'is_deleted',
             'creator',  # Nested creator object

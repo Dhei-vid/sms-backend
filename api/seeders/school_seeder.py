@@ -171,6 +171,23 @@ class SchoolSeeder(Seeder):
                     )
                     created_stakeholders[stakeholder_data['type']] = stakeholder
                     self.log_success(f"Created stakeholder: {stakeholder_data['type']}")
+<<<<<<< HEAD
+=======
+
+                    # After creating all stakeholders
+                    if 'student' in created_stakeholders and 'parent' in created_stakeholders:
+                        # Link student to parent
+                        student_stakeholder = created_stakeholders['student']
+                        parent_stakeholder = created_stakeholders['parent']
+
+                        # Update parent's children array
+                        parent_stakeholder.children = [student_stakeholder.id]
+                        parent_stakeholder.save()
+
+                        # Update student's primary_contact
+                        student_stakeholder.primary_contact = parent_stakeholder
+                        student_stakeholder.save()
+>>>>>>> ph-main
                 else:
                     stakeholder = Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).first()
                     self.log_warning(f"Stakeholder ({stakeholder_data['type']}) already exists")
