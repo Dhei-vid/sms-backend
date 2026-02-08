@@ -28,7 +28,7 @@ jobs:
         run: |
           pip install -r requirements.txt
 
-  render-deploy:
+  trigger:
     needs: test
     runs-on: ubuntu-latest
 
