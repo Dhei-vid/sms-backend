@@ -37,7 +37,7 @@ jobs:
     steps:
     - name: Trigger Deploy to Render
       env:
-            RENDER_SERVICE_ID: ${{ secrets.BENION_ML_SERVICE_ID }}
+            RENDER_SERVICE_ID: ${{ secrets.PH_SMS_SERVICE_ID }}
             RENDER_API_KEY: ${{ secrets.BENION_ML_ACTION_KEY }}
       run: |
         curl -X POST \
