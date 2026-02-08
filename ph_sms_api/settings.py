@@ -39,7 +39,8 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "https://api-sms.penetraliahub.com",
-    "https://sms-pen.netlify.app"
+    "https://sms-pen.netlify.app",
+    "https://ph-sms-api.onrender.com",
 ]
 
 # Fix ALLOWED_HOSTS (remove http:// prefix)
@@ -47,7 +48,8 @@ ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
     "api-sms.penetraliahub.com",
-    "sms-pen.netlify.app"
+    "sms-pen.netlify.app",
+    "ph-sms-api.onrender.com",
 ]
 
 CORS_ALLOW_HEADERS = [
