@@ -93,22 +93,54 @@ class StakeholderDetailView(APIView):
 
     def get(self, request, stakeholder_id):
         try:
-            ulid_obj = ULID.from_str(stakeholder_id.upper())
-            stakeholder = Stakeholder.objects.get(id=str(ulid_obj))
-            if not stakeholder:
+            # Parse ULID - ULIDField stores as lowercase string
+            try:
+                ulid_obj = ULID.from_str(stakeholder_id.upper())
+                stakeholder_id_str = str(ulid_obj).lower()  # Convert to lowercase to match ULIDField storage
+            except (ValueError, TypeError):
+                # Try direct lookup if ULID parsing fails
+                stakeholder_id_str = stakeholder_id.lower()
+            
+            # First, try to get the stakeholder (will raise ObjectDoesNotExist if not found)
+            try:
+                stakeholder = Stakeholder.objects.get(id=stakeholder_id_str)
+            except ObjectDoesNotExist:
                 return ApiResponse.error(
                     error='Stakeholder Not Found',
                     http_status=status.HTTP_404_NOT_FOUND
                 )
+            
+            # Check if deleted (unless admin) - same logic as list view
+            if stakeholder.is_deleted and request.user.role != 'admin':
+                return ApiResponse.error(
+                    error='Stakeholder Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            
+            # Check school permissions (unless admin/moderator) - same logic as list view
+            if request.user.role not in ['admin', 'moderator']:
+                if not request.user.school_id:
+                    return ApiResponse.error(
+                        error='Stakeholder Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                # Check if stakeholder has a school_id and it matches user's school_id
+                if not stakeholder.school_id or str(stakeholder.school_id) != str(request.user.school_id):
+                    return ApiResponse.error(
+                        error='Stakeholder Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+            
             serializer = StakeholderRelationSerializer(stakeholder)
             return ApiResponse.success(
                 data=serializer.data,
                 message='Stakeholder Retrieved Successfully'
             )
-        except ObjectDoesNotExist:
+        except (ValueError, TypeError) as error:
+            # Handle invalid ULID format
             return ApiResponse.error(
-                error='Stakeholder Not Found',
-                http_status=status.HTTP_404_NOT_FOUND
+                error='Invalid stakeholder ID format',
+                http_status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as error:
             return ApiResponse.error(
@@ -125,8 +157,36 @@ class StakeholderDetailView(APIView):
                     error='Your subscription plan has expired. Please contact the administrator.',
                     http_status=status.HTTP_403_FORBIDDEN
                 )
-            ulid_obj = ULID.from_str(stakeholder_id.upper())
-            stakeholder = Stakeholder.objects.get(id=str(ulid_obj))
+            
+            # Parse ULID - ULIDField stores as lowercase string
+            try:
+                ulid_obj = ULID.from_str(stakeholder_id.upper())
+                stakeholder_id_str = str(ulid_obj).lower()
+            except (ValueError, TypeError):
+                stakeholder_id_str = stakeholder_id.lower()
+            
+            # Get stakeholder first
+            try:
+                stakeholder = Stakeholder.objects.get(id=stakeholder_id_str)
+            except ObjectDoesNotExist:
+                return ApiResponse.error(
+                    error='Stakeholder Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            
+            # Check school permissions (unless admin/moderator)
+            if request.user.role not in ['admin', 'moderator']:
+                if not request.user.school_id:
+                    return ApiResponse.error(
+                        error='Stakeholder Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                if str(stakeholder.school_id) != str(request.user.school_id):
+                    return ApiResponse.error(
+                        error='Stakeholder Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+            
             data = request.data.copy()
 
             serializer = StakeholderBasicSerializer(stakeholder, data=data, partial=True)
@@ -140,10 +200,11 @@ class StakeholderDetailView(APIView):
                     message='Stakeholder Updated Successfully'
                 )
             return ApiResponse.error(http_data=serializer.errors)
-        except ObjectDoesNotExist:
+        except (ValueError, TypeError) as error:
+            # Handle invalid ULID format
             return ApiResponse.error(
-                error='Stakeholder Not Found',
-                http_status=status.HTTP_404_NOT_FOUND
+                error='Invalid stakeholder ID format',
+                http_status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as error:
             return ApiResponse.error(
@@ -158,8 +219,35 @@ class StakeholderDetailView(APIView):
                 http_status=status.HTTP_403_FORBIDDEN
             )
         try:
-            ulid_obj = ULID.from_str(stakeholder_id.upper())
-            stakeholder = Stakeholder.objects.get(id=str(ulid_obj))
+            # Parse ULID - ULIDField stores as lowercase string
+            try:
+                ulid_obj = ULID.from_str(stakeholder_id.upper())
+                stakeholder_id_str = str(ulid_obj).lower()
+            except (ValueError, TypeError):
+                stakeholder_id_str = stakeholder_id.lower()
+            
+            # Get stakeholder first
+            try:
+                stakeholder = Stakeholder.objects.get(id=stakeholder_id_str)
+            except ObjectDoesNotExist:
+                return ApiResponse.error(
+                    error='Stakeholder Not Found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            
+            # Check school permissions for moderators
+            if request.user.role == 'moderator':
+                if not request.user.school_id:
+                    return ApiResponse.error(
+                        error='Stakeholder Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                if str(stakeholder.school_id) != str(request.user.school_id):
+                    return ApiResponse.error(
+                        error='Stakeholder Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+            
             if request.user.role == 'admin':
                 stakeholder.delete()
             else:
@@ -173,10 +261,11 @@ class StakeholderDetailView(APIView):
                 message='Stakeholder Deleted Successfully',
                 http_status=status.HTTP_204_NO_CONTENT
             )
-        except ObjectDoesNotExist:
+        except (ValueError, TypeError) as error:
+            # Handle invalid ULID format
             return ApiResponse.error(
-                error='Stakeholder Not Found',
-                http_status=status.HTTP_404_NOT_FOUND
+                error='Invalid stakeholder ID format',
+                http_status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as error:
             return ApiResponse.error(

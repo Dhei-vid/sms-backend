@@ -114,6 +114,85 @@ class AttachmentDetailView(APIView):
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+
+class AttachmentFileView(APIView):
+    """
+    View to serve attachment files with authentication.
+    Returns a signed URL for S3 files or redirects to local file URL.
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, attachment_id):
+        from django.http import HttpResponseRedirect, FileResponse, HttpResponse
+        from api.utils import get_file_url, generate_signed_url
+        from django.conf import settings
+        import os
+        
+        try:
+            ulid_obj = ULID.from_str(attachment_id.upper())
+            attachment = Attachment.objects.get(id=str(ulid_obj))
+            
+            if attachment.is_deleted:
+                return ApiResponse.error(
+                    error='Attachment already deleted',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Check permissions - user must own the attachment or be admin/moderator
+            if request.user.role not in ['admin', 'moderator']:
+                if attachment.user_id != request.user.id:
+                    # Check if user is viewing their own stakeholder's attachment
+                    from stakeholders.models import Stakeholder
+                    stakeholder = Stakeholder.objects.filter(user_id=attachment.user_id).first()
+                    if not stakeholder or stakeholder.school_id != request.user.school_id:
+                        return ApiResponse.error(
+                            error='You do not have permission to access this file',
+                            http_status=status.HTTP_403_FORBIDDEN
+                        )
+            
+            if not attachment.file:
+                return ApiResponse.error(
+                    error='File not found',
+                    http_status=status.HTTP_404_NOT_FOUND
+                )
+            
+            # Check if using S3 (production) or local storage (development)
+            if settings.APP_ENVIRONMENT == "production":
+                # Generate signed URL for S3 (expires in 1 hour)
+                try:
+                    signed_url = generate_signed_url(attachment.file.name, expires_in=3600)
+                    return HttpResponseRedirect(signed_url)
+                except Exception as e:
+                    # Fallback to regular URL
+                    file_url = get_file_url(attachment.file.name)
+                    return HttpResponseRedirect(file_url)
+            else:
+                # Local development - serve file directly or redirect
+                file_url = get_file_url(attachment.file.name)
+                if file_url.startswith('http'):
+                    return HttpResponseRedirect(file_url)
+                else:
+                    # Serve file directly
+                    if os.path.exists(attachment.file.path):
+                        return FileResponse(open(attachment.file.path, 'rb'), content_type='application/octet-stream')
+                    else:
+                        return ApiResponse.error(
+                            error='File not found on server',
+                            http_status=status.HTTP_404_NOT_FOUND
+                        )
+            
+        except ObjectDoesNotExist:
+            return ApiResponse.error(
+                error='Attachment Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error retrieving file: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
     def put(self, request, attachment_id):
         try:
             school = School.objects.filter(id=request.user.school_id).first()

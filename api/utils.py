@@ -112,3 +112,19 @@ def generate_presigned_upload_url(filename: str, expires_in: int = 3600):
         "fields": presigned["fields"],
         "expires_in": expires_in
     }
+
+
+def generate_signed_url(filename: str, expires_in: int = 3600) -> str:
+    """
+    Generate a presigned GET URL for downloading/viewing files from S3.
+    """
+    try:
+        url = s3_client.generate_presigned_url(
+            'get_object',
+            Params={'Bucket': AWS_STORAGE_BUCKET_NAME, 'Key': filename},
+            ExpiresIn=expires_in
+        )
+        return url
+    except Exception:
+        # Fallback to regular URL if signing fails
+        return get_file_url(filename)

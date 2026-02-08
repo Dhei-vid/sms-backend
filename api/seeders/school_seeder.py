@@ -171,18 +171,6 @@ class SchoolSeeder(Seeder):
                     )
                     created_stakeholders[stakeholder_data['type']] = stakeholder
                     self.log_success(f"Created stakeholder: {stakeholder_data['type']}")
-
-                    # Link student to parent
-                    student_stakeholder = created_stakeholders['student']
-                    parent_stakeholder = created_stakeholders['parent']
-
-                    # Update parent's children array
-                    parent_stakeholder.children = [student_stakeholder.id]
-                    parent_stakeholder.save()
-
-                    # Update student's primary_contact
-                    student_stakeholder.primary_contact = parent_stakeholder
-                    student_stakeholder.save()
                 else:
                     stakeholder = Stakeholder.objects.filter(user_id=stakeholder_data['user_id']).first()
                     self.log_warning(f"Stakeholder ({stakeholder_data['type']}) already exists")
@@ -198,5 +186,24 @@ class SchoolSeeder(Seeder):
                 )
             else:
                 self.log_warning(f"Wallet for user ({stakeholder.type}) already exists")
+
+        # Link student to parent (after all stakeholders are created)
+        try:
+            student_stakeholder = created_stakeholders.get('student') or Stakeholder.objects.filter(school_id=school.id, type='student').first()
+            parent_stakeholder = created_stakeholders.get('parent') or Stakeholder.objects.filter(school_id=school.id, type='parent').first()
+            
+            if student_stakeholder and parent_stakeholder:
+                # Update parent's children array
+                if student_stakeholder.id not in (parent_stakeholder.children or []):
+                    parent_stakeholder.children = list(parent_stakeholder.children or []) + [student_stakeholder.id]
+                    parent_stakeholder.save()
+                
+                # Update student's primary_contact
+                if not student_stakeholder.primary_contact:
+                    student_stakeholder.primary_contact = parent_stakeholder
+                    student_stakeholder.save()
+                self.log_success("Linked student to parent successfully")
+        except Exception as e:
+            self.log_warning(f"Error linking student to parent: {str(e)}")
 
         self.log_success("Completed school and stakeholder seeding")

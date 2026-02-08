@@ -407,11 +407,131 @@ class AdmissionRegisterView(APIView):
         default_password = data.get('password') or bulk_default_password
         found_stakeholder = None
         state = 'create'
+        
+        # Handle permissions field - COMMENTED OUT
+        # import json
+        # if 'permissions' in data:
+        #     try:
+        #         perm_value = data['permissions']
+        #         if app_env == 'development':
+        #             print(f'Raw permissions value: {perm_value}, type: {type(perm_value)}')
+        #         
+        #         # Handle FormData - it might send as string "[]" or as list containing "[]"
+        #         if isinstance(perm_value, str):
+        #             # Try to parse JSON string
+        #             if perm_value.strip() == '[]' or perm_value.strip() == '':
+        #                 data['permissions'] = []
+        #             else:
+        #                 parsed = json.loads(perm_value)
+        #                 if isinstance(parsed, list):
+        #                     # Validate each item is a string and filter out empty/None values
+        #                     data['permissions'] = [str(p).strip() for p in parsed if p and str(p).strip() and isinstance(p, (str, int, float))]
+        #                 else:
+        #                     data['permissions'] = []
+        #         elif isinstance(perm_value, list):
+        #             # Already a list - handle case where it might contain "[]" as a string
+        #             cleaned_perms = []
+        #             for item in perm_value:
+        #                 if isinstance(item, str):
+        #                     # If item is "[]", skip it (empty array)
+        #                     if item.strip() == '[]' or item.strip() == '':
+        #                         continue
+        #                     # Try to parse if it's a JSON string
+        #                     try:
+        #                         parsed = json.loads(item)
+        #                         if isinstance(parsed, list):
+        #                             cleaned_perms.extend([str(p).strip() for p in parsed if p and str(p).strip()])
+        #                         else:
+        #                             cleaned_perms.append(str(item).strip())
+        #                     except (json.JSONDecodeError, ValueError):
+        #                         cleaned_perms.append(str(item).strip())
+        #                 elif isinstance(item, (str, int, float)):
+        #                     cleaned_perms.append(str(item).strip())
+        #                 # Skip non-string items like lists, dicts, None, etc.
+        #             data['permissions'] = cleaned_perms
+        #         elif perm_value is None:
+        #             data['permissions'] = []
+        #         else:
+        #             data['permissions'] = []
+        #     except (json.JSONDecodeError, TypeError, ValueError) as e:
+        #         if app_env == 'development':
+        #             print(f'Error parsing permissions: {e}, value: {data.get("permissions")}')
+        #         data['permissions'] = []
+        # else:
+        #     data['permissions'] = []
+        # 
+        # # Final validation - ensure permissions is always a list of strings
+        # if not isinstance(data.get('permissions'), list):
+        #     data['permissions'] = []
+        # else:
+        #     # Clean up the list - ensure all items are non-empty strings
+        #     final_perms = []
+        #     for p in data['permissions']:
+        #         if isinstance(p, str) and p.strip():
+        #             final_perms.append(p.strip())
+        #         elif isinstance(p, (int, float)):
+        #             final_perms.append(str(p))
+        #     data['permissions'] = final_perms
+        # 
+        # if app_env == 'development':
+        #     print(f'Final permissions value: {data.get("permissions")}, type: {type(data.get("permissions"))}')
+        
+        # Parse documents from FormData format (documents.0.name, documents.0.type, documents.0.file)
+        # Django REST Framework's MultiPartParser doesn't automatically parse nested structures
+        documents_list = []
+        doc_index = 0
+        while True:
+            name_key = f'documents.{doc_index}.name'
+            type_key = f'documents.{doc_index}.type'
+            file_key = f'documents.{doc_index}.file'
+            
+            if name_key in data and type_key in data and file_key in data:
+                file_obj = data[file_key]
+                # Ensure file is a file-like object (not a string)
+                if hasattr(file_obj, 'read') or hasattr(file_obj, 'size'):
+                    documents_list.append({
+                        'name': str(data[name_key]),
+                        'type': str(data[type_key]),
+                        'file': file_obj
+                    })
+                    if app_env == 'development':
+                        print(f'Document {doc_index}: name={data[name_key]}, type={data[type_key]}, file={type(file_obj)}')
+                else:
+                    if app_env == 'development':
+                        print(f'Warning: Document {doc_index} file is not a file object: {type(file_obj)}')
+                # Remove from data to avoid serializer issues
+                del data[name_key]
+                del data[type_key]
+                del data[file_key]
+                doc_index += 1
+            else:
+                break
+        
+        # Store documents separately - don't pass to serializer as ListField doesn't handle file uploads well
+        # We'll process documents after user/stakeholder creation
+        parsed_documents = documents_list.copy() if documents_list else []
+        
+        # Remove documents from data to avoid serializer validation issues
+        # The serializer's ListField validator doesn't work well with file objects from FormData
+        if 'documents' in data:
+            del data['documents']
+        
+        # Remove permissions from data to avoid validation errors
+        if 'permissions' in data:
+            del data['permissions']
 
         try:
             admission_serializer = AdmissionSerializer(data=data)
+            if not admission_serializer.is_valid():
+                if app_env == 'development':
+                    print(f'Admission Serializer Errors: {admission_serializer.errors}')
+                return ApiResponse.error(http_data=admission_serializer.errors)
+            
             if admission_serializer.is_valid():
                 admission_data = admission_serializer.data
+                # Remove permissions from admission_data - will use model default
+                if 'permissions' in admission_data:
+                    del admission_data['permissions']
                 admission_number = admission_data['admission_number']
                 admission_data['school_id'] = data['school_id']
                 if admission_number:
@@ -474,23 +594,31 @@ class AdmissionRegisterView(APIView):
                                 return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                             stakeholder_serializer.save(**result)
 
-                            documents = admission_data.get('documents')
+                            # Process parsed documents (stored separately to avoid serializer issues)
+                            documents = parsed_documents
                             if documents and isinstance(documents, list):
                                 for document in documents:
-                                    found_document = Attachment.objects.filter(user_id=found_user.id, type=document['type']).first()
+                                    found_document = Attachment.objects.filter(user_id=found_user.id, type=document.get('type')).first()
                                     if found_document:
                                         if app_env == 'development':
                                             print(f'Found Document: {found_document}')
-                                        attachment_serializer = AttachmentBasicSerializer(data=document)
-                                    else:
+                                        # Update existing document
                                         attachment_serializer = AttachmentBasicSerializer(found_document, data=document, partial=True)
+                                    else:
+                                        # Create new document
+                                        attachment_serializer = AttachmentBasicSerializer(data=document)
                                     if attachment_serializer.is_valid():
                                         document['user_id'] = found_user.id
-                                        is_valid, result = Utils.verify_ids(request, admission_data, state='create' if found_stakeholder else 'update', school_required=False)
+                                        document['creator_id'] = request.user.id
+                                        document['updated_by_id'] = request.user.id
+                                        is_valid, result = Utils.verify_ids(request, document, state='create' if not found_document else 'update', school_required=False)
                                         if not is_valid:
                                             return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
                                         attachment_serializer.save(**result)
-                                    return ApiResponse.error(http_data=attachment_serializer.errors)
+                                    else:
+                                        if app_env == 'development':
+                                            print(f'Attachment Serializer Errors: {attachment_serializer.errors}')
+                                        return ApiResponse.error(http_data=attachment_serializer.errors)
                                 found_stakeholder = Stakeholder.objects.filter(user_id=found_user.id).first()
                                 return ApiResponse.success(
                                     data=StakeholderRelationSerializer(found_stakeholder).data,

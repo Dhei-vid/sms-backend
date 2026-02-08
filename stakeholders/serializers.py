@@ -256,8 +256,14 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             return None
 
     def get_attachments(self, obj):
-        attachments = Attachment.objects.filter(user_id=obj.user_id)
-        return AttachmentRelationSerializer(attachments, many=True).data
+        if not obj.user_id:
+            return []
+        try:
+            attachments = Attachment.objects.filter(user_id=obj.user_id, is_deleted=False)
+            return AttachmentRelationSerializer(attachments, many=True).data
+        except Exception as e:
+            # Return empty list if there's any error fetching attachments
+            return []
 
     def get_notes(self, obj):
         notes = Note.objects.filter(user_id=obj.user_id)
@@ -343,7 +349,7 @@ class AdmissionSerializer(serializers.Serializer):
     contract_end_date = serializers.DateField(required=False, allow_null=True)
     annual_leave_entitlement = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     school_email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)
-    permissions = serializers.ListField(required=False, allow_null=True, validators=[validate_permissions])
+    # permissions = serializers.ListField(required=False, allow_null=True, validators=[validate_permissions])  # COMMENTED OUT
 
 
 class TeachingDutySerializer(serializers.Serializer):

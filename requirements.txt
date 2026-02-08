@@ -27,10 +27,10 @@ django-cors-headers==4.7.0
 django-environ==0.12.0
 django-storages==1.14.6
 djangorestframework==3.16.0
-djangorestframework_simplejwt==5.5.0
+djangorestframework-simplejwt==5.5.0
 drf-spectacular==0.28.0
 durationpy==0.10
-faiss-cpu==1.11.0
+faiss-cpu==1.13.2
 fastapi==0.115.9
 filelock==3.18.0
 filetype==1.2.0
@@ -85,7 +85,7 @@ mypy_extensions==1.1.0
 networkx==3.4.2
 numpy==2.2.5
 oauthlib==3.2.2
-onnxruntime==1.22.0
+onnxruntime==1.24.1
 opentelemetry-api==1.33.1
 opentelemetry-exporter-otlp-proto-common==1.33.1
 opentelemetry-exporter-otlp-proto-grpc==1.33.1
@@ -104,7 +104,7 @@ posthog==4.2.0
 propcache==0.3.1
 proto-plus==1.26.1
 protobuf==5.29.4
-psycopg2-binary==2.9.10
+psycopg2-binary>=2.9.10
 pyasn1==0.6.1
 pyasn1_modules==0.4.2
 pydantic==2.11.4
@@ -133,7 +133,7 @@ s3transfer==0.16.0
 safetensors==0.5.3
 scikit-learn==1.6.1
 scipy==1.15.3
-# sentence-transformers==4.1.0
+sentence-transformers==4.1.0
 setuptools==80.7.1
 shellingham==1.5.4
 six==1.17.0
@@ -147,7 +147,7 @@ threadpoolctl==3.6.0
 tokenizers==0.21.1
 torch==2.7.0
 tqdm==4.67.1
-# transformers==4.51.3
+transformers==4.51.3
 typer==0.15.4
 typing-inspect==0.9.0
 typing-inspection==0.4.0
