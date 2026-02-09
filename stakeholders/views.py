@@ -2,6 +2,7 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework.parsers import MultiPartParser, FormParser
 from .serializers import StakeholderBasicSerializer, StakeholderRelationSerializer, TeachingDutySerializer, NonTeachingDutySerializer
 from ulid import ULID
 from .models import Stakeholder
@@ -11,6 +12,9 @@ from api.pagination import CustomPagination
 from rest_framework.generics import ListCreateAPIView
 from api.filters import QueryFilter
 from schools.models import School
+from django.db.models import Count, Q, Avg
+from django.utils import timezone
+from datetime import timedelta
 
 
 # Create your views here.
@@ -19,6 +23,7 @@ class StakeholdersView(ListCreateAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = StakeholderRelationSerializer
     pagination_class = CustomPagination
+    parser_classes = [MultiPartParser, FormParser]
 
     def get_queryset(self):
         if self.request.user.role in ['admin', 'moderator']:
@@ -53,7 +58,17 @@ class StakeholdersView(ListCreateAPIView):
         )
 
     def post(self, request):
+        from django.conf import settings
+        from users.models import CustomUser
+        from users.serializers import UserBasicSerializer
+        from attachments.models import Attachment
+        from attachments.serializers import AttachmentBasicSerializer
+        from wallets.models import Wallet
+        from notifications.models import Notification
+        import os
+        
         try:
+            
             school = School.objects.filter(id=request.user.school_id).first()
             is_valid_subscription = Authorization().subscription_verification(request.user, school)
             if request.user.role != 'admin' and not is_valid_subscription:
@@ -62,13 +77,140 @@ class StakeholdersView(ListCreateAPIView):
                     http_status=status.HTTP_403_FORBIDDEN
                 )
             data = request.data.copy()
+            
+            # Check if FormData contains user fields (for staff creation)
+            # If so, create user first, then create stakeholder
+            user_id = data.get('user_id')
+            if not user_id and ('username' in data or 'email' in data):
+                # Parse documents from FormData format
+                documents_list = []
+                doc_index = 0
+                while True:
+                    name_key = f'documents.{doc_index}.name'
+                    type_key = f'documents.{doc_index}.type'
+                    file_key = f'documents.{doc_index}.file'
+                    
+                    if name_key in data and type_key in data and file_key in data:
+                        file_obj = data[file_key]
+                        if hasattr(file_obj, 'read') or hasattr(file_obj, 'size'):
+                            documents_list.append({
+                                'name': str(data[name_key]),
+                                'type': str(data[type_key]),
+                                'file': file_obj
+                            })
+                        # Remove from data to avoid serializer issues
+                        del data[name_key]
+                        del data[type_key]
+                        del data[file_key]
+                        doc_index += 1
+                    else:
+                        break
+                
+                # Create user first
+                from users.serializers import UserBasicSerializer
+                default_password = data.get('password') or Utils.generate_random_password()
+                user_data = {
+                    'username': data.get('username', ''),
+                    'email': data.get('email', ''),
+                    'first_name': data.get('first_name', ''),
+                    'last_name': data.get('last_name', ''),
+                    'gender': data.get('gender', 'male'),
+                    'phone_number': data.get('phone_number', ''),
+                    'password': default_password,
+                    'role': data.get('role', 'staff'),
+                    'school_id': data.get('school_id', request.user.school_id),
+                }
+                if 'date_of_birth' in data:
+                    user_data['date_of_birth'] = data['date_of_birth']
+                if 'residential_address' in data:
+                    user_data['residential_address'] = data['residential_address']
+                
+                # Remove user fields from data
+                for key in ['username', 'email', 'first_name', 'last_name', 'gender', 'phone_number', 'password', 'role', 'date_of_birth', 'residential_address']:
+                    if key in data:
+                        del data[key]
+                
+                user_serializer = UserBasicSerializer(data=user_data)
+                if not user_serializer.is_valid():
+                    return ApiResponse.error(http_data=user_serializer.errors)
+                
+                user = user_serializer.save(creator_id=request.user.id, school_id=user_data['school_id'])
+                user.set_password(default_password)
+                user.save()
+                user_id = user.id
+                
+                # Store documents_list for later processing after stakeholder creation
+                parsed_documents = documents_list.copy() if documents_list else []
+            else:
+                parsed_documents = []
+            
+            # Now create stakeholder
+            if not user_id:
+                return ApiResponse.error(
+                    error='User ID is required',
+                    http_status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            data['user_id'] = user_id
+            data['school_id'] = data.get('school_id', request.user.school_id)
             serializer = StakeholderBasicSerializer(data=data)
             if serializer.is_valid():
-                data['school_id'] = data.get('school_id', request.user.school_id)
                 is_valid, result = Utils.verify_ids(request, data, state='create', school_required=True)
                 if not is_valid:
                     return ApiResponse.error(error=result, http_status=status.HTTP_400_BAD_REQUEST)
-                serializer.save(**result)
+                stakeholder = serializer.save(**result)
+                
+                # Create wallet for the user if it doesn't exist
+                if not Wallet.objects.filter(user_id=user_id).exists():
+                    Wallet.objects.create(
+                        creator_id=request.user.id,
+                        user_id=user_id,
+                        school_id=data['school_id'],
+                        currency='NGN',
+                    )
+                
+                # Process documents after stakeholder creation (similar to admissions)
+                if parsed_documents and isinstance(parsed_documents, list):
+                    for document in parsed_documents:
+                        # Check if document already exists for this user (attachments are linked to users, not stakeholders)
+                        found_document = Attachment.objects.filter(
+                            user_id=user_id,
+                            type=document.get('type')
+                        ).first()
+                        
+                        if found_document:
+                            # Update existing document
+                            attachment_serializer = AttachmentBasicSerializer(
+                                found_document,
+                                data=document,
+                                partial=True
+                            )
+                        else:
+                            # Create new document
+                            attachment_serializer = AttachmentBasicSerializer(data=document)
+                        
+                        if attachment_serializer.is_valid():
+                            document['user_id'] = user_id
+                            document['creator_id'] = request.user.id
+                            document['updated_by_id'] = request.user.id
+                            
+                            is_valid, result_doc = Utils.verify_ids(
+                                request,
+                                document,
+                                state='create' if not found_document else 'update',
+                                school_required=False
+                            )
+                            if not is_valid:
+                                return ApiResponse.error(
+                                    error=result_doc,
+                                    http_status=status.HTTP_400_BAD_REQUEST
+                                )
+                            attachment_serializer.save(**result_doc)
+                        else:
+                            if settings.APP_ENVIRONMENT == 'development':
+                                print(f'Attachment Serializer Errors: {attachment_serializer.errors}')
+                            return ApiResponse.error(http_data=attachment_serializer.errors)
+                
                 return ApiResponse.success(
                     data=serializer.data,
                     message='Stakeholder Created Successfully',
@@ -76,11 +218,10 @@ class StakeholdersView(ListCreateAPIView):
                 )
             return ApiResponse.error(http_data=serializer.errors)
         except Exception as error:
-            return ApiResponse.error(
-                error=f'Error creating stakeholder: {str(error)}',
-                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-        except Exception as error:
+            import traceback
+            if settings.APP_ENVIRONMENT == 'development':
+                print(f'Error creating stakeholder: {str(error)}')
+                print(traceback.format_exc())
             return ApiResponse.error(
                 error=f'Error creating stakeholder: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -320,3 +461,194 @@ class AssignDutyView(APIView):
                 message='Duty Assigned Successfully'
             )
         return ApiResponse.error(http_data=serializer.errors)
+
+
+class StudentMetricsView(APIView):
+    """
+    Get comprehensive student metrics for a school.
+    Calculates: enrollment, gender ratio, absences, academic risk, unpaid fees, etc.
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            from attendances.models import Attendance
+            from results.models import ExamResult
+            
+            # Get school_id following the same pattern as StakeholdersView.get_queryset()
+            # - For admin/moderator: can access all, but can filter by query parameter
+            # - For others: filter by user's school_id if available
+            # School_id affects what data is returned, but doesn't prevent the call
+            
+            # Determine school_id filter (same pattern as StakeholdersView)
+            school_id_filter = None
+            if request.user.role in ['admin', 'moderator']:
+                # Admin/moderator: can filter by query parameter, otherwise no filter (all schools)
+                school_id_filter = request.query_params.get('school_id')
+            else:
+                # Non-admin: use their school_id if available
+                if request.user.school_id:
+                    school_id_filter = request.user.school_id
+            
+            # Build base queryset: active enrolled students (stage=6)
+            # Note: Some students might not have status='active', so we'll filter by stage and is_deleted
+            students = Stakeholder.objects.filter(
+                type='student',
+                stage=6,  # Enrolled
+                is_deleted=False
+            ).select_related('user')
+            
+            # Apply school_id filter if available (same pattern as StakeholdersView)
+            if school_id_filter:
+                students = students.filter(school_id=school_id_filter)
+            
+            # Also include students with status='active' if status field exists
+            # This ensures we capture all enrolled students regardless of status field value
+            
+            # 1. Total Enrollment
+            total_enrollment = students.count()
+            
+            # 2. New Enrollment (enrolled in last 30 days)
+            thirty_days_ago = timezone.now() - timedelta(days=30)
+            new_enrollment = students.filter(
+                date_joined__gte=thirty_days_ago
+            ).count()
+            
+            # 3. Gender Ratio
+            gender_stats = students.values('user__gender').annotate(
+                count=Count('id')
+            )
+            male_count = 0
+            female_count = 0
+            for stat in gender_stats:
+                if stat['user__gender'] == 'male':
+                    male_count = stat['count']
+                elif stat['user__gender'] == 'female':
+                    female_count = stat['count']
+            
+            # 4. Student to Class Average
+            # Get distinct classes and count students per class
+            class_counts = students.values('class_assigned').annotate(
+                student_count=Count('id')
+            ).exclude(
+                Q(class_assigned__isnull=True) | Q(class_assigned='')
+            )
+            
+            if class_counts.exists():
+                total_students_in_classes = sum(c['student_count'] for c in class_counts)
+                unique_classes = class_counts.count()
+                avg_students_per_class = total_students_in_classes / unique_classes if unique_classes > 0 else 0
+            else:
+                avg_students_per_class = 0
+            
+            # 5. Absences (students with absences in last 30 days)
+            thirty_days_ago_date = timezone.now().date() - timedelta(days=30)
+            absent_students_query = Attendance.objects.filter(
+                stakeholder__type='student',
+                stakeholder__stage=6,
+                stakeholder__is_deleted=False,
+                date__gte=thirty_days_ago_date,
+                status='absent',
+                is_deleted=False
+            )
+            # Apply school_id filter if available
+            if school_id_filter:
+                absent_students_query = absent_students_query.filter(stakeholder__school_id=school_id_filter)
+            absent_students = absent_students_query.values('stakeholder_id').distinct().count()
+            
+            # 6. Academic At Risk (students with average_score < 50% in recent exams)
+            # Get current year for session (you may need to adjust this logic)
+            current_year = timezone.now().year
+            current_session = str(current_year)
+            
+            # Get students with low average scores in recent exams
+            at_risk_students_query = ExamResult.objects.filter(
+                student__type='student',
+                student__stage=6,
+                student__is_deleted=False,
+                session=current_session,
+                average_score__lt=50.0
+            )
+            # Apply school_id filter if available
+            if school_id_filter:
+                at_risk_students_query = at_risk_students_query.filter(
+                    student__school_id=school_id_filter,
+                    school_id=school_id_filter
+                )
+            at_risk_students = at_risk_students_query.values('student_id').distinct().count()
+            
+            # 7. Students with Unpaid Fees
+            # Check school_fees JSONField: total > paid
+            unpaid_fees_students = 0
+            unpaid_fees_total_amount = 0
+            
+            for student in students:
+                fees = student.school_fees or {}
+                # Handle different possible field names - check each key explicitly
+                total = 0
+                if 'total' in fees and fees['total']:
+                    total = fees['total']
+                elif 'total_owed' in fees and fees['total_owed']:
+                    total = fees['total_owed']
+                elif 'expected' in fees and fees['expected']:
+                    total = fees['expected']
+                
+                paid = 0
+                if 'total_paid' in fees and fees['total_paid']:
+                    paid = fees['total_paid']
+                elif 'paid' in fees and fees['paid']:
+                    paid = fees['paid']
+                
+                # Convert to float if string or number
+                try:
+                    total = float(total) if total else 0
+                    paid = float(paid) if paid else 0
+                except (ValueError, TypeError):
+                    total = 0
+                    paid = 0
+                
+                if total > paid:
+                    unpaid_fees_students += 1
+                    unpaid_fees_total_amount += (total - paid)
+            
+            # Calculate percentage
+            unpaid_fees_percentage = round(
+                (unpaid_fees_students / total_enrollment * 100) if total_enrollment > 0 else 0,
+                2
+            )
+            
+            metrics = {
+                'total_enrollment': total_enrollment,
+                'new_enrollment': new_enrollment,
+                'gender_ratio': {
+                    'male': male_count,
+                    'female': female_count,
+                    'total': male_count + female_count
+                },
+                'student_to_class_average': round(avg_students_per_class, 2),
+                'absences': {
+                    'students_with_absences': absent_students,
+                    'period_days': 30
+                },
+                'academic_at_risk': {
+                    'count': at_risk_students,
+                    'threshold': 50.0,
+                    'session': current_session
+                },
+                'unpaid_fees': {
+                    'students_count': unpaid_fees_students,
+                    'total_amount': round(unpaid_fees_total_amount, 2),
+                    'percentage': unpaid_fees_percentage
+                }
+            }
+            
+            return ApiResponse.success(
+                data=metrics,
+                message='Student metrics retrieved successfully'
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error retrieving student metrics: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

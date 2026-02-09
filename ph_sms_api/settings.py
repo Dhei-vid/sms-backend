@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     'attachments',
     'user_requests',
     'subjects',
+    'classes',
 ]
 
 MIDDLEWARE = [
