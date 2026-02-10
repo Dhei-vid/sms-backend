@@ -27,7 +27,6 @@ urlpatterns = [
     path('attachments', include('attachments.urls')),
     path('user-requests', include('user_requests.urls')),
     path('subjects', include('subjects.urls')),
-    path('classes', include('classes.urls')),
     path('change-password', ChangePasswordView.as_view(), name='change-password'),
     path('logout', LogoutView.as_view(), name='logout'),
     path('request-demo', RequestDemoView.as_view(), name='request-demo'),
