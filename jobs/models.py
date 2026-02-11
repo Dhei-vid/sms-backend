@@ -47,7 +47,7 @@ class Job(models.Model):
     qualifications = models.TextField(max_length=65535, null=True, blank=True)
     salary_range = models.CharField(max_length=50, null=True, blank=True)
     allowances = models.CharField(max_length=255, null=True, blank=True)
-    budget = models.DecimalField(max_digits=10, decimal_places=2, blank=False, null=False)
+    budget = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     status = models.CharField(max_length=10, null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
 
