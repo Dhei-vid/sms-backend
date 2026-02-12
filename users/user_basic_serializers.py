@@ -36,8 +36,10 @@ class UserInBasicSerializer(serializers.ModelSerializer):
             'data_sharing_consent',
             'groups',
             'user_permissions',
-            'ip_address',
-            'last_login_ip',
+            # 'ip_address',
+            # 'last_login_ip',
+            # 'ip_addresses',
+            # 'last_login',
             'permissions',
             'date_joined',
             'updated_at'
