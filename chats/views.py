@@ -11,6 +11,7 @@ from django.utils import timezone
 from asgiref.sync import sync_to_async
 from api.helpers import ApiResponse
 from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import Count
 from rest_framework.generics import ListCreateAPIView
 from api.pagination import CustomPagination
 from ulid import ULID
@@ -18,9 +19,59 @@ from adrf.views import APIView as AsyncAPIView
 from users.models import CustomUser
 import uuid
 from schools.models import School
+from stakeholders.models import Stakeholder
 
 allow_embedding = settings.ALLOW_EMBEDDING
 app_env = settings.APP_ENVIRONMENT
+
+
+def _add_school_chat_participants(chat, chat_type, school_id):
+    """Add all relevant staff/teachers to a general or staff chat. Sync only."""
+    if not school_id or chat_type not in ('general', 'staff'):
+        return
+    if chat_type == 'general':
+        qs = Stakeholder.objects.filter(school_id=school_id, type__in=['staff', 'teacher'], user__isnull=False)
+    else:
+        qs = Stakeholder.objects.filter(school_id=school_id, type='teacher', user__isnull=False)
+    user_ids = [uid for uid in qs.values_list('user_id', flat=True).distinct() if uid]
+    if user_ids:
+        chat.participants.add(*user_ids)
+
+
+def _find_or_create_1to1_chat(sender_user, recipient_id, chat_title):
+    """
+    Find existing 1:1 chat between sender and recipient, or create one.
+    recipient_id is the recipient's user id (ULID string).
+    Returns (chat, error_message). error_message is None on success.
+    """
+    if not recipient_id:
+        return None, "Recipient not found"
+    recipient_id_str = str(recipient_id).strip().lower()
+    recipient = CustomUser.objects.filter(id=recipient_id_str).first()
+    if not recipient:
+        return None, "Recipient not found"
+    if recipient.id == sender_user.id:
+        return None, "Cannot message yourself"
+    # 1:1 chat: exactly two participants, type is null
+    one_to_one = (
+        Chat.objects.filter(participants=sender_user)
+        .filter(participants=recipient)
+        .filter(type__isnull=True)
+        .annotate(pcount=Count("participants"))
+        .filter(pcount=2)
+        .order_by("created_at")
+        .first()
+    )
+    if one_to_one:
+        return one_to_one, None
+    chat = Chat.objects.create(
+        title=chat_title or f"Chat - {sender_user.id} & {recipient.id}",
+        creator_id=sender_user.id,
+        type=None,
+    )
+    chat.participants.add(sender_user, recipient)
+    return chat, None
+
 
 if allow_embedding:
     embedding_service = EmbeddingService()
@@ -77,6 +128,7 @@ class ChatPostView(AsyncAPIView):
         if serializer.is_valid():
             data = serializer.validated_data
             chat_id = data.get('id')
+            recipient_id = data.get('recipient_id')
             school_id = data.get('school_id', request.user.school_id)
             chat_title = data.get('title')
             model_type = data.get('model_type')
@@ -110,8 +162,10 @@ class ChatPostView(AsyncAPIView):
                         chat_title = f'General Chat - {timezone_string}'
                     elif chat_type == 'staff':
                         chat_title = f'Staff Chat - {timezone_string}'
+                    elif not chat_type or chat_type != 'ai':
+                        chat_title = f'Chat - {timezone_string}'
 
-                    if not chat_type or chat_type == 'ai':
+                    if chat_type == 'ai':
                         # Get AI Title response
                         ai_title_response = await chat_service.generate_chat_title(
                             message=message,
@@ -135,10 +189,21 @@ class ChatPostView(AsyncAPIView):
                 if save_chat:
                     # Create or retrieve chat
                     if chat_id:
-                        if not chat_type or chat_type == 'ai':
-                            chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), participants=user)
+                        chat_id_lower = str(chat_id).lower()
+                        if chat_type == 'ai':
+                            chat = await sync_to_async(Chat.objects.get)(id=chat_id_lower, participants=user)
+                        elif chat_type is not None:
+                            chat = await sync_to_async(Chat.objects.get)(id=chat_id_lower, type=chat_type)
+                            is_user_participant = await sync_to_async(chat.participants.filter(id=request.user.id).exists)()
+                            if not is_user_participant:
+                                if app_env == 'development':
+                                    print(f"Adding User {request.user.username} to chat participants")
+                                await sync_to_async(chat.participants.add)(request.user)
+                            if chat_type in ('general', 'staff') and getattr(chat, 'school_id', None):
+                                await sync_to_async(_add_school_chat_participants)(chat, chat_type, chat.school_id)
                         else:
-                            chat = await sync_to_async(Chat.objects.get)(id=str(chat_id).upper(), type=chat_type)
+                            # 1:1 chat: get by id, type is null
+                            chat = await sync_to_async(Chat.objects.get)(id=chat_id_lower, type__isnull=True)
                             is_user_participant = await sync_to_async(chat.participants.filter(id=request.user.id).exists)()
                             if not is_user_participant:
                                 if app_env == 'development':
@@ -148,9 +213,34 @@ class ChatPostView(AsyncAPIView):
                         if app_env == 'development':
                             print(f"Chat ID Found: {chat}")
                     else:
-                        if not chat_type or chat_type == 'ai':
+                        if chat_type == 'ai':
                             chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id)
+                        elif chat_type in ('general', 'staff'):
+                            found_chat = await sync_to_async(lambda: Chat.objects.filter(school_id=found_school.id if found_school else None, type=chat_type).order_by("created_at").first())()
+                            if found_chat:
+                                chat = found_chat
+                            else:
+                                chat = await sync_to_async(Chat.objects.create)(title=chat_title, creator_id=user.id, school_id=found_school.id if found_school else None, type=chat_type)
+                            is_user_participant = await sync_to_async(
+                                chat.participants.filter(id=request.user.id).exists)()
+                            if not is_user_participant:
+                                if app_env == 'development':
+                                    print(f"Adding User {request.user.username} to chat participants")
+                                await sync_to_async(chat.participants.add)(request.user)
+                            if chat_type in ('general', 'staff') and found_school:
+                                await sync_to_async(_add_school_chat_participants)(chat, chat_type, found_school.id)
+                        elif recipient_id is not None:
+                            # 1:1: find or create chat between current user and recipient
+                            chat, err = await sync_to_async(_find_or_create_1to1_chat)(
+                                request.user, recipient_id, chat_title or f"Chat - {timezone_string}"
+                            )
+                            if err:
+                                return await ApiResponse.async_error(
+                                    error=err,
+                                    http_status=status.HTTP_400_BAD_REQUEST,
+                                )
                         else:
+                            # Legacy: create generic chat when no type and no recipient
                             found_chat = await sync_to_async(lambda: Chat.objects.filter(school_id=found_school.id if found_school else None, type=chat_type).order_by("created_at").first())()
                             if chat_type in ['general', 'staff'] and found_chat:
                                 chat = found_chat
@@ -162,6 +252,8 @@ class ChatPostView(AsyncAPIView):
                                 if app_env == 'development':
                                     print(f"Adding User {request.user.username} to chat participants")
                                 await sync_to_async(chat.participants.add)(request.user)
+                            if chat_type in ('general', 'staff') and found_school:
+                                await sync_to_async(_add_school_chat_participants)(chat, chat_type, found_school.id)
 
                         if app_env == 'development':
                             print(f"Chat ID Not Found: {chat}")
@@ -188,7 +280,7 @@ class ChatPostView(AsyncAPIView):
                 if app_env == 'development':
                     print(f"History: {history}")
 
-                if not chat_type or chat_type == 'ai':
+                if chat_type == 'ai':
                     # Get AI user
                     if model_type in chat_service.GEMINI_MODELS and chat_service.gemini:
                         ai_user = await sync_to_async(CustomUser.objects.get)(username="gemini")
@@ -204,7 +296,7 @@ class ChatPostView(AsyncAPIView):
                         raise Exception("Model User Not Found")
 
                 if save_chat and chat:
-                    if not chat_type or chat_type == 'ai':
+                    if chat_type == 'ai':
                         # Add AI user to participants if saving
                         is_participant = await sync_to_async(chat.participants.filter(id=ai_user.id).exists)()
                         if not is_participant:
@@ -225,7 +317,7 @@ class ChatPostView(AsyncAPIView):
 
                 # Inside ChatPostView.post method
                 embedded_context = None
-                if not chat_type or chat_type == 'ai' and allow_embedding and use_embedded_data:
+                if chat_type == 'ai' and allow_embedding and use_embedded_data:
                     similar_docs = await embedding_service.similarity_search(message)
                     if app_env == 'development':
                         print(f"Similar Docs: {similar_docs}")
@@ -235,7 +327,7 @@ class ChatPostView(AsyncAPIView):
                         # Handle empty results gracefully
                         embedded_context = None
 
-                if not chat_type or chat_type == 'ai':
+                if chat_type == 'ai':
                     # Get AI response
                     ai_response = await chat_service.send_chat(
                         message=message,
@@ -251,7 +343,7 @@ class ChatPostView(AsyncAPIView):
                         raise Exception(ai_response['message'])
 
                 if save_chat and chat:
-                    if not chat_type or chat_type == 'ai':
+                    if chat_type == 'ai':
                         # Save AI message if saving is enabled
                         ai_message = await sync_to_async(Message.objects.create)(
                             chat=chat,
@@ -269,88 +361,91 @@ class ChatPostView(AsyncAPIView):
                     serializer_data = await sync_to_async(getattr)(serializer, 'data')
                     return_data = serializer_data
                 else:
-                    # Return just the AI response if not saving
-                    simulate_real_chat = {
-                        'id': chat_id if chat else str(uuid.uuid4()),
-                        'creator_id': user.id,
-                        'updated_by_id': None,
-                        'title': chat_title,
-                        'participants': [
-                            {
+                    if chat_type == 'ai':
+                        # Return just the AI response if not saving
+                        simulate_real_chat = {
+                            'id': chat_id if chat else str(uuid.uuid4()),
+                            'creator_id': user.id,
+                            'updated_by_id': None,
+                            'title': chat_title,
+                            'participants': [
+                                {
+                                    'id': user.id,
+                                    'first_name': user.first_name,
+                                    'last_name': user.last_name,
+                                    'username': user.username
+                                },
+                                {
+                                    'id': ai_user.id,
+                                    'first_name': ai_user.first_name,
+                                    'last_name': ai_user.last_name,
+                                    'username': ai_user.username
+                                } if ai_user else None
+                            ],
+                            'messages': [
+                                {
+                                    'id': str(uuid.uuid4()),
+                                    'content': msg.get('message'),
+                                    'content_type': 'text/plain',
+                                    'role': msg.get('role'),
+                                    'model_type': msg.get('model_type', model_type),
+                                    'sender': {
+                                        'id': user.id if msg.get('role') == 'user' else ai_user.id,
+                                        'first_name': user.first_name if msg.get('role') == 'user' else ai_user.first_name,
+                                        'last_name': user.last_name if msg.get('role') == 'user' else ai_user.last_name,
+                                        'username': user.username if msg.get('role') == 'user' else ai_user.username
+                                    },
+                                    'created_at': timezone.now()
+                                }
+                                for msg in history if msg['role'] != 'system'
+                            ] + [
+                                msg for msg in [
+                                    {
+                                        'id': str(uuid.uuid4()),
+                                        'content': message,
+                                        'content_type': 'text/plain',
+                                        'role': user_role,
+                                        'model_type': model_type,
+                                        'sender': {
+                                            'id': user.id,
+                                            'first_name': user.first_name,
+                                            'last_name': user.last_name,
+                                            'username': user.username
+                                        },
+                                        'created_at': timezone.now()
+                                    },
+                                    {
+                                        'id': str(uuid.uuid4()),
+                                        'content': ai_response['data']['message'],
+                                        'content_type': ai_response['data'].get('content_type', 'text/plain'),
+                                        'role': ai_response['data']['role'],
+                                        'model_type': model_type,
+                                        'sender': {
+                                            'id': ai_user.id,
+                                            'first_name': ai_user.first_name,
+                                            'last_name': ai_user.last_name,
+                                            'username': ai_user.username
+                                        },
+                                        'created_at': timezone.now()
+                                    }
+                                ] if msg['role'] != 'system'
+                            ],
+                            'creator': {
                                 'id': user.id,
                                 'first_name': user.first_name,
                                 'last_name': user.last_name,
                                 'username': user.username
                             },
-                            {
-                                'id': ai_user.id,
-                                'first_name': ai_user.first_name,
-                                'last_name': ai_user.last_name,
-                                'username': ai_user.username
-                            } if ai_user else None
-                        ],
-                        # In your simulate_real_chat dictionary, modify the messages list comprehension:
-                        'messages': [
-                            # Rest of history messages
-                            {
-                                'id': str(uuid.uuid4()),
-                                'content': msg.get('message'),
-                                'content_type': 'text/plain',
-                                'role': msg.get('role'),
-                                'model_type': msg.get('model_type', model_type),
-                                'sender': {
-                                    'id': user.id if msg.get('role') == 'user' else ai_user.id,
-                                    'first_name': user.first_name if msg.get('role') == 'user' else ai_user.first_name,
-                                    'last_name': user.last_name if msg.get('role') == 'user' else ai_user.last_name,
-                                    'username': user.username if msg.get('role') == 'user' else ai_user.username
-                                },
-                                'created_at': timezone.now()
-                            }
-                            for msg in history if msg['role'] != 'system'
-                        ] + [
-                            msg for msg in [
-                                {
-                                    'id': str(uuid.uuid4()),
-                                    'content': message,
-                                    'content_type': 'text/plain',
-                                    'role': user_role,
-                                    'model_type': model_type,
-                                    'sender': {
-                                        'id': user.id,
-                                        'first_name': user.first_name,
-                                        'last_name': user.last_name,
-                                        'username': user.username
-                                    },
-                                    'created_at': timezone.now()
-                                },
-                                {
-                                    'id': str(uuid.uuid4()),
-                                    'content': ai_response['data']['message'],
-                                    'content_type': ai_response['data'].get('content_type', 'text/plain'),
-                                    'role': ai_response['data']['role'],
-                                    'model_type': model_type,
-                                    'sender': {
-                                        'id': ai_user.id,
-                                        'first_name': ai_user.first_name,
-                                        'last_name': ai_user.last_name,
-                                        'username': ai_user.username
-                                    },
-                                    'created_at': timezone.now()
-                                }
-                            ] if msg['role'] != 'system'
-                        ],
-                        'creator': {
-                            'id': user.id,
-                            'first_name': user.first_name,
-                            'last_name': user.last_name,
-                            'username': user.username
-                        },
-                        'updated_by': None,
-                        'created_at': timezone.now(),
-                        'updated_at': timezone.now()
-                    }
-
-                    return_data = simulate_real_chat  # Return the dictionary directly
+                            'updated_by': None,
+                            'created_at': timezone.now(),
+                            'updated_at': timezone.now()
+                        }
+                        return_data = simulate_real_chat
+                    else:
+                        return await ApiResponse.async_error(
+                            error='save_chat is required for non-AI chats',
+                            http_status=status.HTTP_400_BAD_REQUEST
+                        )
 
                 return await ApiResponse.async_success(
                     message='Chat processed successfully',
@@ -381,22 +476,65 @@ class ChatDetailView(APIView):
     def get(self, request, chat_id):
         try:
             ulid_obj = ULID.from_str(chat_id.upper())
+            chat_id_str = str(ulid_obj).lower()
             user = request.user
-            chat = Chat.objects.get(id=str(ulid_obj), participants=user)
-            if not chat:
-                return ApiResponse.error(
-                    error='Chat Not Found',
-                    http_status=status.HTTP_404_NOT_FOUND
-                )
+            try:
+                chat = Chat.objects.get(id=chat_id_str, participants=user)
+            except ObjectDoesNotExist:
+                chat = None
+            if chat is None:
+                chat = Chat.objects.filter(
+                    id=chat_id_str,
+                    type__in=['general', 'staff'],
+                ).first()
+                if not chat:
+                    return ApiResponse.error(
+                        error='Chat Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                if chat.school_id is not None and chat.school_id != user.school_id:
+                    return ApiResponse.error(
+                        error='Chat Not Found',
+                        http_status=status.HTTP_404_NOT_FOUND
+                    )
+                chat.participants.add(user)
             if chat.is_deleted and request.user.role != 'admin':
                 return ApiResponse.error(
                     error='Chat already deleted',
                     http_status=status.HTTP_400_BAD_REQUEST
                 )
-            serializer = ChatSerializer(chat)
+            message_limit = min(
+                int(request.query_params.get('message_limit', 20)),
+                100
+            )
+            message_before = request.query_params.get('message_before')
+            messages_qs = Message.objects.filter(chat=chat).order_by('-created_at')
+            if message_before:
+                try:
+                    before_msg = Message.objects.get(
+                        id=str(message_before).lower(), chat=chat
+                    )
+                    messages_qs = messages_qs.filter(created_at__lt=before_msg.created_at)
+                except (ObjectDoesNotExist, ValueError):
+                    pass
+            messages_page = list(messages_qs[: message_limit + 1])
+            has_more_messages = len(messages_page) > message_limit
+            if has_more_messages:
+                messages_page = messages_page[:message_limit]
+            messages_asc = sorted(messages_page, key=lambda m: m.created_at)
+            chat_data = ChatSerializer(
+                chat,
+                context={'messages': messages_asc}
+            ).data
+            chat_data['has_more_messages'] = has_more_messages
             return ApiResponse.success(
-                data=serializer.data,
+                data=chat_data,
                 message='Chat Retrieved Successfully'
+            )
+        except (ValueError, TypeError):
+            return ApiResponse.error(
+                error='Chat Not Found',
+                http_status=status.HTTP_404_NOT_FOUND
             )
         except ObjectDoesNotExist:
             return ApiResponse.error(
@@ -420,8 +558,9 @@ class ChatDetailView(APIView):
                 )
 
             ulid_obj = ULID.from_str(chat_id.upper())
+            chat_id_str = str(ulid_obj).lower()
             user = request.user
-            chat = Chat.objects.get(id=str(ulid_obj), participants=user)
+            chat = Chat.objects.get(id=chat_id_str, participants=user)
 
             if chat.is_deleted and request.user.role != 'admin':
                 return ApiResponse.error(
@@ -458,7 +597,8 @@ class ChatDetailView(APIView):
             )
         user = request.user
         try:
-            chat = Chat.objects.get(id=chat_id, participants=user)
+            chat_id_str = str(ULID.from_str(chat_id.upper())).lower()
+            chat = Chat.objects.get(id=chat_id_str, participants=user)
             if request.user.role == 'admin':
                 chat.delete()
             else:
@@ -470,6 +610,11 @@ class ChatDetailView(APIView):
                 chat.soft_delete()
             return ApiResponse.success(
                 message='Chat deleted successfully'
+            )
+        except (ValueError, TypeError):
+            return ApiResponse.error(
+                error='Chat not found',
+                http_status=status.HTTP_404_NOT_FOUND
             )
         except ObjectDoesNotExist:
             return ApiResponse.error(

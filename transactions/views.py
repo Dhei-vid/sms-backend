@@ -97,7 +97,7 @@ class TransactionsView(ListCreateAPIView):
 
         serializer = self.get_serializer(queryset, many=True)
         return ApiResponse.success(
-            data={'data': serializer.data},
+            data=serializer.data,
             message='Transaction Retrieved Successfully'
         )
 

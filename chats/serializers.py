@@ -33,7 +33,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
 
 class ChatSerializer(serializers.ModelSerializer):
-    messages = MessageSerializer(many=True, read_only=True)
+    messages = serializers.SerializerMethodField()
     participants = serializers.SerializerMethodField()
     creator = UserBasicSerializer(read_only=True)
     updated_by = UserBasicSerializer(read_only=True)
@@ -58,6 +58,12 @@ class ChatSerializer(serializers.ModelSerializer):
             'updated_at',
             'deleted_at'
         ]
+
+    def get_messages(self, obj):
+        messages = self.context.get('messages')
+        if messages is not None:
+            return MessageSerializer(messages, many=True).data
+        return MessageSerializer(obj.messages.all().order_by('created_at'), many=True).data
 
     def get_participants(self, obj):
         return [{
@@ -86,6 +92,7 @@ class ChatRequestSerializer(serializers.Serializer):
     )
     type = serializers.CharField(required=False, allow_null=True)
     school_id = serializers.CharField(required=False, allow_null=True)
+    recipient_id = serializers.CharField(required=False, allow_null=True)
     model_type = serializers.ChoiceField(
         choices=ChatService.CHAT_MODELS,
         required=False,
