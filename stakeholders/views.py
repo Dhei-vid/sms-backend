@@ -108,7 +108,8 @@ class StakeholdersView(ListCreateAPIView):
                 
                 # Create user first
                 from users.serializers import UserBasicSerializer
-                default_password = data.get('password') or Utils.generate_random_password()
+                # Use USER_PASSWORD from settings when no password provided (same format for all students/teachers/parents)
+                default_password = data.get('password') or settings.USER_PASSWORD
                 user_data = {
                     'username': data.get('username', ''),
                     'email': data.get('email', ''),

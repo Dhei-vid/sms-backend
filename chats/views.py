@@ -26,12 +26,21 @@ app_env = settings.APP_ENVIRONMENT
 
 
 def _add_school_chat_participants(chat, chat_type, school_id):
-    """Add all relevant staff/teachers to a general or staff chat. Sync only."""
+    """Add participants to a general or staff chat. Sync only.
+    - general: everyone (parent, student, teacher, staff) with a user account.
+    - staff (academic): teachers only.
+    """
     if not school_id or chat_type not in ('general', 'staff'):
         return
     if chat_type == 'general':
-        qs = Stakeholder.objects.filter(school_id=school_id, type__in=['staff', 'teacher'], user__isnull=False)
+        # General = all roles see it: parent, student, teacher, staff (with user linked)
+        qs = Stakeholder.objects.filter(
+            school_id=school_id,
+            type__in=['staff', 'teacher', 'parent', 'student'],
+            user__isnull=False,
+        )
     else:
+        # Academic (staff) = teachers only
         qs = Stakeholder.objects.filter(school_id=school_id, type='teacher', user__isnull=False)
     user_ids = [uid for uid in qs.values_list('user_id', flat=True).distinct() if uid]
     if user_ids:

@@ -50,6 +50,9 @@ ALLOWED_HOSTS = [
     "api-sms.penetraliahub.com",
     "sms-pen.netlify.app",
     "ph-sms-api.onrender.com",
+    ".ngrok-free.app",  # ngrok tunnel (all subdomains)
+    ".ngrok-free.dev",  # ngrok tunnel (ngrok-free.dev domain)
+    ".ngrok.io",        # ngrok tunnel (legacy)
 ]
 
 CORS_ALLOW_HEADERS = [
@@ -58,11 +61,12 @@ CORS_ALLOW_HEADERS = [
     'authorization',
     'content-type',
     'dnt',
+    'ngrok-skip-browser-warning',
     'origin',
     'user-agent',
     'x-csrftoken',
     'x-requested-with',
-    'x-api-key',  # Added this header
+    'x-api-key',
 ]
 
 # Application definition
@@ -163,6 +167,9 @@ DATABASES = {
     }
 }
 
+
+# No trailing slashes in URLs (normalized)
+APPEND_SLASH = False
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

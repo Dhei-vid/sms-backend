@@ -3,7 +3,7 @@ from .views import UsersView, UserDetailView, BulkUsersAddView, AdmissionRegiste
 
 urlpatterns = [
     path('', UsersView.as_view(), name='users-list'),
-    path('/<str:user_id>', UserDetailView.as_view(), name='user-detail'),
-    path('/bulk/add', BulkUsersAddView.as_view(), name='bulk-users-add'),
-    path('/admission/register', AdmissionRegisterView.as_view(), name='admission-register'),
+    path('<str:user_id>', UserDetailView.as_view(), name='user-detail'),
+    path('bulk/add', BulkUsersAddView.as_view(), name='bulk-users-add'),
+    path('admission/register', AdmissionRegisterView.as_view(), name='admission-register'),
 ]

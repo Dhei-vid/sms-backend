@@ -83,11 +83,8 @@ class UsersView(ListCreateAPIView):
             data['creator_id'] = request.user.id  # Set creator_id from logged-in user
             school_id = data['school_id'] if 'school_id' in data else None
 
-            # Remove password from data before serializer validation
-            # default_password = bulk_default_password
-
-            # Generate random password
-            default_password = data.get('password') or Utils.generate_random_password()
+            # Use USER_PASSWORD from settings when no password provided (same format for all students/teachers/parents)
+            default_password = data.get('password') or bulk_default_password
 
             serializer = UserBasicSerializer(data=data)
             if serializer.is_valid():
