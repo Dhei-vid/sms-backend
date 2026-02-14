@@ -1,10 +1,10 @@
 from rest_framework.views import APIView
 from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.authentication import JWTAuthentication
 from .models import ExamResult
 from .serializers import ExamResultSerializer
 from api.helpers import ApiResponse, Authorization
-from rest_framework.permissions import IsAuthenticated
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from api.pagination import CustomPagination
 from api.filters import QueryFilter
 from rest_framework.generics import ListCreateAPIView
@@ -29,9 +29,7 @@ class ExamResultView(ListCreateAPIView):
         return QueryFilter.apply_filters(queryset, self.request.query_params)
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset().filter(is_deleted=False)
-        if request.user.role == 'admin':
-            queryset = self.get_queryset()
+        queryset = self.get_queryset()
         if '_all' in request.query_params:
             serializer = self.get_serializer(queryset, many=True)
             return ApiResponse.success(

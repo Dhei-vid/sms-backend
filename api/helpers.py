@@ -70,12 +70,18 @@ class ApiResponse:
     @classmethod
     async def async_error(cls, error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, data=None):
         """For async views - returns a Response"""
+        error_text = error
+        descriptive = cls._format_validation_message(data) if data is not None else None
+        if descriptive:
+            error_text = descriptive
         response_data = cls._format_response(
             http_status=False,
             status_code=http_status,
-            error=error,
+            error=error_text,
             data=data,
         )
+        if descriptive:
+            response_data['message'] = descriptive
         return Response(response_data, status=http_status)
 
     @staticmethod
@@ -94,6 +100,21 @@ class ApiResponse:
         return Response(response, status=http_status)
 
     @staticmethod
+    def _format_validation_message(http_data):
+        """Build a single descriptive message from Django-style field errors (e.g. serializer.errors)."""
+        if not isinstance(http_data, dict):
+            return None
+        parts = []
+        for key, value in http_data.items():
+            if isinstance(value, list):
+                msgs = [str(m) for m in value if isinstance(m, str)]
+                if msgs:
+                    parts.append(f"{key}: {' '.join(msgs)}")
+            elif isinstance(value, str):
+                parts.append(f"{key}: {value}")
+        return ' '.join(parts) if parts else None
+
+    @staticmethod
     def error(error="Bad Request", http_status=status.HTTP_400_BAD_REQUEST, http_data=None):
         request_status = False
         response = {
@@ -102,7 +123,14 @@ class ApiResponse:
         }
         if http_data is not None:
             response['data'] = http_data
-        if error is not None:
+            # So clients see a descriptive message instead of "Bad Request"
+            descriptive = ApiResponse._format_validation_message(http_data)
+            if descriptive:
+                response['message'] = descriptive
+                response['error'] = descriptive
+            else:
+                response['error'] = error
+        elif error is not None:
             response['error'] = error
         return Response(response, status=http_status)
 
@@ -198,6 +226,10 @@ class Utils:
         stakeholder_id = data.get('stakeholder_id')
         head_of_department_id = data.get('head_of_department_id')
         transaction_id = data.get('transaction_id')
+        subject_id = data.get('subject_id')
+        lead_instructor_id = data.get('lead_instructor_id')
+        course_id = data.get('course_id')
+        submitted_by_id = data.get('submitted_by_id')
 
         if school_required and state == 'create' and not school_id:
             return False, 'School is required for creating'
@@ -301,6 +333,32 @@ class Utils:
             if not found_transaction:
                 return False, 'Transaction does not exist'
             save_params['transaction_id'] = transaction_id
+
+        if subject_id:
+            from subjects.models import Subject
+            found_subject = Subject.objects.filter(id=subject_id).first()
+            if not found_subject:
+                return False, 'Subject does not exist'
+            save_params['subject_id'] = subject_id
+
+        if lead_instructor_id:
+            found_lead = Stakeholder.objects.filter(id=lead_instructor_id).first()
+            if not found_lead:
+                return False, 'Lead instructor is not a valid stakeholder'
+            save_params['lead_instructor_id'] = lead_instructor_id
+
+        if course_id:
+            from courses.models import Course
+            found_course = Course.objects.filter(id=course_id, is_deleted=False).first()
+            if not found_course:
+                return False, 'Course does not exist'
+            save_params['course_id'] = course_id
+
+        if submitted_by_id:
+            found_submitter = Stakeholder.objects.filter(id=submitted_by_id).first()
+            if not found_submitter:
+                return False, 'Submitted by stakeholder does not exist'
+            save_params['submitted_by_id'] = submitted_by_id
 
         if state == 'create':
             save_params['creator_id'] = request.user.id

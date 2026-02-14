@@ -652,3 +652,78 @@ class StudentMetricsView(APIView):
                 error=f'Error retrieving student metrics: {str(error)}',
                 http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class StaffUtilizationView(APIView):
+    """
+    Get staff utilization breakdown: Teaching Time, Admin/Duty, Free Periods.
+    Uses teaching_duty and non_teaching_duty from staff/teacher stakeholders.
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            school_id_filter = None
+            if request.user.role in ['admin', 'moderator']:
+                school_id_filter = request.query_params.get('school_id')
+            else:
+                if request.user.school_id:
+                    school_id_filter = request.user.school_id
+
+            staff = Stakeholder.objects.filter(
+                type__in=['staff', 'teacher'],
+                is_deleted=False
+            )
+            if school_id_filter:
+                staff = staff.filter(school_id=school_id_filter)
+
+            total_staff = staff.count()
+            if total_staff == 0:
+                breakdown = [
+                    {'label': 'Teaching Time', 'value': 70, 'color': 'bg-blue-600'},
+                    {'label': 'Admin/Duty', 'value': 18, 'color': 'bg-blue-300'},
+                    {'label': 'Free Periods', 'value': 12, 'color': 'bg-orange-500'},
+                ]
+                return ApiResponse.success(
+                    data={'breakdown': breakdown},
+                    message='Staff utilization retrieved (no staff data)'
+                )
+
+            teaching_count = 0
+            admin_count = 0
+            for s in staff:
+                td = s.teaching_duty
+                if td and isinstance(td, dict) and td.get('class_grade') and td.get('subject'):
+                    teaching_count += 1
+                nd = s.non_teaching_duty
+                if nd and isinstance(nd, dict) and nd.get('duty_type'):
+                    admin_count += 1
+
+            # Period-equivalents: teaching ~28, admin ~7, free ~5 per staff (40 total/week)
+            teaching_pts = teaching_count * 28
+            admin_pts = admin_count * 7
+            free_pts = total_staff * 5
+            total_pts = teaching_pts + admin_pts + free_pts
+            if total_pts == 0:
+                total_pts = 1
+
+            teaching_pct = round(100 * teaching_pts / total_pts)
+            admin_pct = round(100 * admin_pts / total_pts)
+            free_pct = 100 - teaching_pct - admin_pct
+
+            breakdown = [
+                {'label': 'Teaching Time', 'value': teaching_pct, 'color': 'bg-blue-600'},
+                {'label': 'Admin/Duty', 'value': admin_pct, 'color': 'bg-blue-300'},
+                {'label': 'Free Periods', 'value': free_pct, 'color': 'bg-orange-500'},
+            ]
+
+            return ApiResponse.success(
+                data={'breakdown': breakdown},
+                message='Staff utilization retrieved successfully'
+            )
+        except Exception as error:
+            return ApiResponse.error(
+                error=f'Error retrieving staff utilization: {str(error)}',
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

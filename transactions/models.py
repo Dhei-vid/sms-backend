@@ -13,6 +13,11 @@ def generate_reference():
     return f"TXN-{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
 
 
+def get_transaction_reference_default():
+    """Used as Transaction.reference default so migrations reference the same callable."""
+    return Utils.generate_reference('TXN')
+
+
 class Transaction(models.Model):
     id = ULIDField(primary_key=True, editable=False)
     creator = models.ForeignKey(CustomUser, related_name='created_transactions', on_delete=models.SET_NULL, null=True)
@@ -28,7 +33,7 @@ class Transaction(models.Model):
     transaction_type = models.CharField(max_length=15, null=True, blank=True)
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal(50.00), "Amount must be a positive integer")])
     date = models.DateField(null=True, blank=True, default=datetime.date.today)
-    reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=Utils.generate_reference('TXN'))
+    reference = models.CharField(max_length=50, null=True, blank=True, unique=True, default=get_transaction_reference_default)
     description = models.TextField(max_length=225, null=True, blank=True)
     category = models.CharField(max_length=15, null=True, blank=True)
     currency = models.CharField(max_length=10, null=True, blank=True, default='NGN')

@@ -109,7 +109,8 @@ class ScheduleDetailView(APIView):
     def get(self, request, schedule_id):
         try:
             ulid_obj = ULID.from_str(schedule_id.upper())
-            schedule = Schedule.objects.get(id=str(ulid_obj))
+            schedule_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            schedule = Schedule.objects.get(id=schedule_id_str)
             if not schedule:
                 return ApiResponse.error(
                     error='Schedule Not Found',
@@ -141,7 +142,8 @@ class ScheduleDetailView(APIView):
                     http_status=status.HTTP_403_FORBIDDEN
                 )
             ulid_obj = ULID.from_str(schedule_id.upper())
-            schedule = Schedule.objects.get(id=str(ulid_obj))
+            schedule_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            schedule = Schedule.objects.get(id=schedule_id_str)
             data = request.data.copy()
             serializer = ScheduleBasicSerializer(schedule, data=data, partial=True)
             if serializer.is_valid():
@@ -174,7 +176,8 @@ class ScheduleDetailView(APIView):
             )
         try:
             ulid_obj = ULID.from_str(schedule_id.upper())
-            schedule = Schedule.objects.get(id=str(ulid_obj))
+            schedule_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            schedule = Schedule.objects.get(id=schedule_id_str)
             if request.user.role == 'admin':
                 schedule.delete()
             else:

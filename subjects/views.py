@@ -91,7 +91,8 @@ class SubjectDetailView(APIView):
     def get(self, request, subject_id):
         try:
             ulid_obj = ULID.from_str(subject_id.upper())
-            subject = Subject.objects.get(id=str(ulid_obj))
+            subject_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            subject = Subject.objects.get(id=subject_id_str)
             if not subject:
                 return ApiResponse.error(
                     error='Subject Not Found',
@@ -123,7 +124,8 @@ class SubjectDetailView(APIView):
                     http_status=status.HTTP_403_FORBIDDEN
                 )
             ulid_obj = ULID.from_str(subject_id.upper())
-            subject = Subject.objects.get(id=str(ulid_obj))
+            subject_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            subject = Subject.objects.get(id=subject_id_str)
             data = request.data.copy()
             serializer = SubjectBasicSerializer(subject, data=data, partial=True)
             if serializer.is_valid():
@@ -156,7 +158,8 @@ class SubjectDetailView(APIView):
             )
         try:
             ulid_obj = ULID.from_str(subject_id.upper())
-            subject = Subject.objects.get(id=str(ulid_obj))
+            subject_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            subject = Subject.objects.get(id=subject_id_str)
             if request.user.role == 'admin':
                 subject.delete()
             else:

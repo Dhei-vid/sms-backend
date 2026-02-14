@@ -238,6 +238,13 @@ class School(models.Model):
     instagram_url = models.URLField(null=True, blank=True)
     linkedin_url = models.URLField(null=True, blank=True)
 
+    # System settings (dashboard metrics)
+    last_security_audit_at = models.DateTimeField(null=True, blank=True)
+    system_uptime_display = models.CharField(max_length=120, null=True, blank=True)
+
+    # Role templates (edit-role: pre-defined roles with module permissions)
+    role_templates = models.JSONField(default=list, null=True, blank=True)
+
     # Tracking Fields
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False)

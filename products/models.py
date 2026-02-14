@@ -7,6 +7,11 @@ import os
 from api.helpers import Utils
 
 
+def get_order_code_default():
+    """Used as Order.code default so migrations reference the same callable."""
+    return Utils.generate_reference('ORD')
+
+
 def validate_file(value):
     max_size = 2 * 1024 * 1024  # 2 MB
 
@@ -161,7 +166,7 @@ class Order(models.Model):
         on_delete=models.SET_NULL,
         null=True
     )
-    code = models.CharField(max_length=100, unique=True, blank=False, null=False, default=Utils.generate_reference('ORD'))
+    code = models.CharField(max_length=100, unique=True, blank=False, null=False, default=get_order_code_default)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2, blank=False, null=False)
     items = models.JSONField(default=list, blank=False, null=False, validators=[validate_items])
     status = models.CharField(max_length=50, choices=STATUS_CHOICES, default='pending')

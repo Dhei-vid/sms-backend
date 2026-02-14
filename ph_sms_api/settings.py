@@ -102,6 +102,7 @@ INSTALLED_APPS = [
     'user_requests',
     'subjects',
     'jobs',
+    'courses',
 ]
 
 MIDDLEWARE = [

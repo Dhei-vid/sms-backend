@@ -92,7 +92,8 @@ class NoteDetailView(APIView):
     def get(self, request, note_id):
         try:
             ulid_obj = ULID.from_str(note_id.upper())
-            note = Note.objects.get(id=str(ulid_obj))
+            note_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            note = Note.objects.get(id=note_id_str)
             if not note:
                 return ApiResponse.error(
                     error='Note Not Found',
@@ -129,7 +130,8 @@ class NoteDetailView(APIView):
                     http_status=status.HTTP_403_FORBIDDEN
                 )
             ulid_obj = ULID.from_str(note_id.upper())
-            note = Note.objects.get(id=str(ulid_obj))
+            note_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            note = Note.objects.get(id=note_id_str)
             if note.is_deleted and request.user.role != 'admin':
                 return ApiResponse.error(
                     error='Note already deleted',
@@ -167,7 +169,8 @@ class NoteDetailView(APIView):
             )
         try:
             ulid_obj = ULID.from_str(note_id.upper())
-            note = Note.objects.get(id=str(ulid_obj))
+            note_id_str = str(ulid_obj).lower()  # Match ULIDField storage (lowercase)
+            note = Note.objects.get(id=note_id_str)
             if request.user.role == 'admin':
                 note.delete()
             else:
