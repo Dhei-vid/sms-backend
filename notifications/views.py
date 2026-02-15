@@ -136,3 +136,47 @@ class NotificationDetailView(JWTAuthMixin, APIView):
             message="Notification deleted successfully",
             http_status=status.HTTP_204_NO_CONTENT,
         )
+
+
+class NotificationMarkReadView(JWTAuthMixin, APIView):
+    """Mark a notification as read for the current user."""
+
+    NOT_FOUND = "Notification not found"
+
+    def _get_notification(self, notification_id):
+        pk_str, err = parse_ulid_id(notification_id, self.NOT_FOUND)
+        if err is not None:
+            return None, err
+        try:
+            return Notification.objects.get(id=pk_str), None
+        except ObjectDoesNotExist:
+            return None, ApiResponse.error(
+                error=self.NOT_FOUND,
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
+        except Exception as e:
+            return None, ApiResponse.error(
+                error=str(e),
+                http_status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    def patch(self, request, notification_id):
+        notification, err = self._get_notification(notification_id)
+        if err is not None:
+            return err
+        if notification.is_deleted:
+            return ApiResponse.error(
+                error="Notification is deleted",
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
+        user_id = str(request.user.id)
+        read_users = list(notification.read_users or [])
+        if user_id not in read_users:
+            read_users.append(user_id)
+            notification.read_users = read_users
+            notification.save(update_fields=["read_users", "updated_at"])
+        serializer = NotificationRelationSerializer(notification)
+        return ApiResponse.success(
+            data=serializer.data,
+            message="Notification marked as read",
+        )

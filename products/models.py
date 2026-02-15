@@ -105,7 +105,7 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2, blank=False, null=False)
     sale_price = models.DecimalField(max_digits=10, decimal_places=2, blank=False, null=False)
     description = models.TextField(blank=False, null=False)
-    image = models.FileField(upload_to='products/', blank=False, null=False, validators=[validate_file])
+    image = models.FileField(upload_to='products/', blank=True, null=True, validators=[validate_file])
     category = models.CharField(max_length=50, choices=CATEGORY_CHOICES, default='electronics')
     rating = models.FloatField(null=True, default=0.0)
     stock = models.PositiveIntegerField(null=True, default=0)

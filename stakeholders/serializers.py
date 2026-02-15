@@ -115,6 +115,7 @@ class StakeholderBasicSerializer(serializers.ModelSerializer):
             'admin_notes',
             'initial_status',
             'parent_name',
+            'parent_email',
             'date_joined',
             'created_at',
             'updated_at'
@@ -205,6 +206,7 @@ class StakeholderRelationSerializer(serializers.ModelSerializer):
             'school_email',
             'initial_status',
             'parent_name',
+            'parent_email',
             'date_joined',
             'is_deleted',
             'user',
@@ -337,6 +339,7 @@ class AdmissionSerializer(serializers.Serializer):
     role = serializers.ChoiceField(required=True, choices=CustomUser.ROLE_CHOICES)
     password = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     parent_name = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    parent_email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)
     stage = serializers.IntegerField(default=1, validators=[validate_stage])
     initial_status = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     admin_notes = serializers.CharField(required=False, allow_null=True, allow_blank=True)

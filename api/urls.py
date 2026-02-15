@@ -1,5 +1,8 @@
 from django.urls import path, re_path, include
-from .views import LoginView, LogoutView, ChangePasswordView, ForgotPasswordView, GoogleView
+from .views import (
+    LoginView, LogoutView, ChangePasswordView, ForgotPasswordView, GoogleView,
+    GradesProxyView, AssignmentsProxyView
+)
 from chats.views import EmbeddingView
 from contact_us.views import RequestDemoView
 from .views import (FileUploadView, FolderUploadView, FileDeleteView, PresignedUrlView)
@@ -7,6 +10,8 @@ from jobs.views import AllJobsView
 
 urlpatterns = [
     path('auth/login', LoginView.as_view(), name='login'),
+    path('grades', GradesProxyView.as_view(), name='grades-list'),
+    path('assignments', AssignmentsProxyView.as_view(), name='assignments-list'),
     path('auth/google', GoogleView.as_view(), name='google'),
     path('all-jobs', AllJobsView.as_view(), name='all-jobs'),
     re_path(r'^users/?', include('users.urls')),
@@ -26,6 +31,7 @@ urlpatterns = [
     re_path(r'^cbts/?', include('cbts.urls')),
     re_path(r'^contact-us/?', include('contact_us.urls')),
     re_path(r'^notes/?', include('notes.urls')),
+    re_path(r'^personal-tasks/?', include('personal_tasks.urls')),
     re_path(r'^attachments/?', include('attachments.urls')),
     re_path(r'^user-requests/?', include('user_requests.urls')),
     re_path(r'^subjects/?', include('subjects.urls')),

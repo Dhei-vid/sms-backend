@@ -44,6 +44,7 @@ class CustomUser(AbstractUser):
         ('vendor', 'Vendor'),
         ('parent', 'Parent'),
         ('staff', 'Staff'),
+        ('canteen', 'Canteen'),
     ]
     STATUS_CHOICES = [
         ('active', 'Active'),

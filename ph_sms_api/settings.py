@@ -104,6 +104,7 @@ INSTALLED_APPS = [
     'notes',
     'attachments',
     'user_requests',
+    'personal_tasks',
     'subjects',
     'jobs',
     'courses',

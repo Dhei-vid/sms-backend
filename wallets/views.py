@@ -238,6 +238,17 @@ class WalletDetailView(APIView):
             )
 
 
+def _parent_ward_user_ids(request):
+    """Return user IDs of the parent's children (wards). Empty if not a parent."""
+    if request.user.role != 'parent':
+        return []
+    parent = Stakeholder.objects.filter(user_id=request.user.id, type='parent').first()
+    if not parent or not parent.children:
+        return []
+    wards = Stakeholder.objects.filter(id__in=parent.children, type='student')
+    return [str(uid) for uid in wards.values_list('user_id', flat=True) if uid]
+
+
 class AccountBalanceView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
@@ -245,7 +256,15 @@ class AccountBalanceView(APIView):
     def get(self, request):
         try:
             user_id = request.query_params.get('user_id', request.user.id)
-            wallet = Wallet.objects.get(user_id=str(user_id))
+            user_id = str(user_id)
+            if request.user.role == 'parent' and user_id != str(request.user.id):
+                ward_ids = _parent_ward_user_ids(request)
+                if user_id not in ward_ids:
+                    return ApiResponse.error(
+                        error='You can only view your ward\'s wallet balance.',
+                        http_status=status.HTTP_403_FORBIDDEN
+                    )
+            wallet = Wallet.objects.get(user_id=user_id)
             if not wallet:
                 return ApiResponse.error(
                     error='Wallet Not Found',

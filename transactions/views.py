@@ -19,8 +19,20 @@ from django.conf import settings
 from notifications.models import Notification
 from decimal import Decimal
 from api.permissions import HasPermission
+from stakeholders.models import Stakeholder
 
 frontend_url = settings.FRONTEND_URL
+
+
+def _parent_ward_user_ids(request):
+    """Return user IDs of the parent's children (wards). Empty if not a parent."""
+    if request.user.role != 'parent':
+        return []
+    parent = Stakeholder.objects.filter(user_id=request.user.id, type='parent').first()
+    if not parent or not parent.children:
+        return []
+    wards = Stakeholder.objects.filter(id__in=parent.children, type='student')
+    return list(wards.values_list('user_id', flat=True))
 
 
 def verify_ids(request, data, state='update'):
@@ -64,12 +76,28 @@ class TransactionsView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
+        user_id = self.request.query_params.get('user_id')
         if self.request.user.role in ['admin', 'moderator']:
             queryset = Transaction.objects.all()
+            if user_id:
+                wallet = Wallet.objects.filter(user_id=user_id).first()
+                if wallet:
+                    queryset = queryset.filter(wallet_id=wallet.id)
+                else:
+                    queryset = queryset.none()
+        elif self.request.user.role == 'parent' and user_id:
+            ward_user_ids = _parent_ward_user_ids(self.request)
+            if user_id not in [str(uid) for uid in ward_user_ids if uid]:
+                queryset = Transaction.objects.none()
+            else:
+                wallet = Wallet.objects.filter(user_id=user_id).first()
+                if wallet:
+                    queryset = Transaction.objects.filter(wallet_id=wallet.id)
+                else:
+                    queryset = Transaction.objects.none()
         else:
             school = School.objects.filter(id=self.request.user.school_id).first()
             if school and 'get' in HasPermission.TransactionView.__dict__ and HasPermission.TransactionView.get in self.request.user.permissions:
-            # if school:
                 queryset = Transaction.objects.filter(school_id=school.id)
             else:
                 found_wallet = Wallet.objects.filter(user_id=self.request.user.id).first()

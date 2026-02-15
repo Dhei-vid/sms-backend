@@ -11,7 +11,7 @@ from django.utils import timezone
 from asgiref.sync import sync_to_async
 from api.helpers import ApiResponse
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Count
+from django.db.models import Count, Q
 from rest_framework.generics import ListCreateAPIView
 from api.pagination import CustomPagination
 from ulid import ULID
@@ -93,7 +93,17 @@ class ChatView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        return Chat.objects.filter(participants=self.request.user).order_by('-updated_at')
+        user = self.request.user
+        q = Q(participants=user)
+        # Also include general/staff chats for user's school (so students see General Conversation)
+        if user.school_id and user.role in ['student', 'teacher', 'parent', 'staff']:
+            school_q = Q(school_id=user.school_id, is_deleted=False)
+            if user.role in ['student', 'parent']:
+                school_q &= Q(type='general')
+            else:
+                school_q &= Q(type__in=['general', 'staff'])
+            q = q | school_q
+        return Chat.objects.filter(q).distinct().order_by('-updated_at')
 
     def list(self, request, *args, **kwargs):
         try:

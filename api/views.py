@@ -326,3 +326,94 @@ class PresignedUrlView(APIView):
             "upload": presigned,
             "filename": safe_name
         })
+
+
+class GradesProxyView(APIView):
+    """Proxy /grades to results API for frontend compatibility."""
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from results.models import ExamResult
+        from results.serializers import ExamResultSerializer
+        from stakeholders.models import Stakeholder
+        from api.filters import QueryFilter
+
+        student_id = request.query_params.get('studentId')
+        limit = request.query_params.get('limit')
+        queryset = ExamResult.objects.all()
+
+        if request.user.role not in ['admin', 'moderator'] and request.user.school_id:
+            queryset = queryset.filter(school_id=request.user.school_id)
+
+        if student_id:
+            stakeholder = Stakeholder.objects.filter(user_id=student_id, type='student').first()
+            if stakeholder:
+                queryset = queryset.filter(student_id=stakeholder.id)
+
+        queryset = QueryFilter.apply_filters(queryset, request.query_params)
+
+        if limit:
+            try:
+                queryset = queryset[:int(limit)]
+            except (ValueError, TypeError):
+                pass
+
+        serializer = ExamResultSerializer(queryset, many=True)
+        return ApiResponse.success(
+            data=serializer.data,
+            message='Grades Retrieved Successfully'
+        )
+
+
+class AssignmentsProxyView(APIView):
+    """Proxy /assignments to CBT exams for frontend compatibility."""
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from cbts.models import CbtExam
+        from api.filters import QueryFilter
+
+        student_id = request.query_params.get('studentId')
+        limit = request.query_params.get('limit')
+        queryset = CbtExam.objects.filter(is_deleted=False)
+
+        if request.user.role not in ['admin', 'moderator'] and request.user.school_id:
+            queryset = queryset.filter(school_id=request.user.school_id)
+
+        if student_id:
+            from stakeholders.models import Stakeholder
+            stakeholder = Stakeholder.objects.filter(user_id=student_id, type='student').first()
+            if stakeholder and stakeholder.school_id:
+                queryset = queryset.filter(school_id=stakeholder.school_id)
+
+        queryset = QueryFilter.apply_filters(queryset, request.query_params)
+        queryset = queryset.order_by('-schedule_date', '-created_at')
+
+        if limit:
+            try:
+                queryset = queryset[:int(limit)]
+            except (ValueError, TypeError):
+                pass
+
+        data = []
+        for exam in queryset:
+            due_date = None
+            if exam.schedule_date:
+                due_date = exam.schedule_date.isoformat()
+                if exam.schedule_time:
+                    due_date = f"{due_date}T{exam.schedule_time.strftime('%H:%M:%S')}"
+            data.append({
+                'id': str(exam.id),
+                'title': exam.title,
+                'dueDate': due_date,
+                'subject': exam.subject,
+                'category': exam.category,
+                'schedule_date': exam.schedule_date.isoformat() if exam.schedule_date else None,
+                'type': exam.type,
+            })
+        return ApiResponse.success(
+            data=data,
+            message='Assignments Retrieved Successfully'
+        )

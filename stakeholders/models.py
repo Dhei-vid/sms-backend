@@ -196,6 +196,7 @@ class Stakeholder(models.Model):
     admin_notes = models.TextField(max_length=1000, null=True, blank=True)
     initial_status = models.CharField(max_length=50, null=True, blank=True)
     parent_name = models.CharField(max_length=100, null=True, blank=True)
+    parent_email = models.EmailField(max_length=255, null=True, blank=True)
     emergency_contact_and_phone = models.CharField(max_length=255, null=True, blank=True)
     employment_type = models.CharField(max_length=255, null=True, blank=True)
     annual_leave_entitlement = models.CharField(max_length=255, null=True, blank=True)

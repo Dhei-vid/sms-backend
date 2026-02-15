@@ -9,6 +9,17 @@ from api.pagination import CustomPagination
 from api.filters import QueryFilter
 from rest_framework.generics import ListCreateAPIView
 from schools.models import School
+from stakeholders.models import Stakeholder
+
+
+def _parent_ward_stakeholder_ids(request):
+    """Return stakeholder IDs of the parent's children (wards). Empty if not a parent."""
+    if request.user.role != 'parent':
+        return []
+    parent = Stakeholder.objects.filter(user_id=request.user.id, type='parent').first()
+    if not parent or not parent.children:
+        return []
+    return list(parent.children)
 
 
 class ExamResultView(ListCreateAPIView):
@@ -18,9 +29,17 @@ class ExamResultView(ListCreateAPIView):
     pagination_class = CustomPagination
 
     def get_queryset(self):
-        # queryset = ExamResult.objects.all()
         if self.request.user.role in ['admin', 'moderator']:
             queryset = ExamResult.objects.all()
+        elif self.request.user.role == 'parent':
+            ward_ids = _parent_ward_stakeholder_ids(self.request)
+            if not ward_ids:
+                queryset = ExamResult.objects.none()
+            else:
+                queryset = ExamResult.objects.filter(
+                    school_id=self.request.user.school_id,
+                    student_id__in=ward_ids
+                )
         else:
             if self.request.user.school_id:
                 queryset = ExamResult.objects.filter(school_id=self.request.user.school_id)

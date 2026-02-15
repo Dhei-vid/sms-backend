@@ -148,6 +148,16 @@ class UserSeeder(Seeder):
                 'gender': 'male'
             },
             {
+                'email': 'canteen@test.com',
+                'password': make_password(user_password),
+                'first_name': 'Canteen',
+                'last_name': 'Staff',
+                'role': 'canteen',
+                'creator_id': admin_user.id,
+                'username': 'canteenstaff',
+                'gender': 'male'
+            },
+            {
                 'email': 'sarahstaff@test.com',
                  'password': make_password(user_password),
                 'first_name': 'Sarah',
